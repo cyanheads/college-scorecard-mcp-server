@@ -11,7 +11,7 @@ import { CIP_CODES, searchCipCodes } from '@/data/cip-codes.js';
 export const lookupCipTool = tool('scorecard_lookup_cip', {
   title: 'Lookup CIP Code',
   description:
-    'Search the Classification of Instructional Programs (CIP) taxonomy by keyword or partial name. Returns matching CIP codes with standard titles. Use this before passing cip_code filters to scorecard_search_programs or scorecard_get_programs when you know a program by name but not its code. Served entirely from embedded static data — no API call, no rate limit impact.',
+    'Search the NCES CIP 2020 taxonomy across four-digit groups, active six-digit program titles, and official examples by keyword or code. Returns matching four-digit CIP groups (with optional matched_code and matched_title when a six-digit row produced the match). Use this before passing cip_code filters to scorecard_search_programs or scorecard_get_programs when you know a program by name but not its code. Served entirely from embedded static data — no API call, no rate limit impact.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
 
   input: z.object({
@@ -20,7 +20,7 @@ export const lookupCipTool = tool('scorecard_lookup_cip', {
       .trim()
       .min(1)
       .describe(
-        'Program name keyword (e.g. "computer science", "nursing", "business") or CIP code. Dotted and undotted six-digit codes resolve to their four-digit group.',
+        'Program name keyword (e.g. "computer science", "nursing", "paralegal", "MBA") or CIP code. Dotted and undotted six-digit codes resolve to their four-digit group.',
       ),
     limit: z
       .number()
@@ -48,6 +48,18 @@ export const lookupCipTool = tool('scorecard_lookup_cip', {
             title: z.string().describe('Standard program title.'),
             family: z.string().describe('2-digit CIP family code.'),
             familyTitle: z.string().describe('Name of the CIP family/discipline.'),
+            matched_code: z
+              .string()
+              .optional()
+              .describe(
+                '6-digit CIP specialization code that produced the match when resolved via a six-digit title or NCES example.',
+              ),
+            matched_title: z
+              .string()
+              .optional()
+              .describe(
+                '6-digit CIP specialization title that produced the match when resolved via a six-digit title or NCES example.',
+              ),
           })
           .describe('CIP taxonomy entry.'),
       )
@@ -141,6 +153,13 @@ export const lookupCipTool = tool('scorecard_lookup_cip', {
       lines.push(
         `\n**${escapeMarkdownInline(entry.code)}** — ${escapeMarkdownInline(entry.title)}`,
       );
+      if (entry.matched_code !== undefined || entry.matched_title !== undefined) {
+        const matchedParts = [
+          entry.matched_code !== undefined ? escapeMarkdownInline(entry.matched_code) : undefined,
+          entry.matched_title !== undefined ? escapeMarkdownInline(entry.matched_title) : undefined,
+        ].filter((part): part is string => part !== undefined);
+        lines.push(`Matched specialization: ${matchedParts.join(' — ')}`);
+      }
       lines.push(
         `Family: ${escapeMarkdownInline(entry.family)} ${escapeMarkdownInline(entry.familyTitle)}`,
       );
