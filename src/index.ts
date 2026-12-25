@@ -40,9 +40,10 @@ await createApp({
   resources: [schoolResource, programsResource, programsPageResource],
   prompts: [comparePrompt],
   instructions:
-    'Resolve institution names to unit IDs with scorecard_search_schools and program names to CIP codes with scorecard_lookup_cip before retrieving or comparing outcomes. Program tools distinguish completion-based 1/4-year earnings from legacy highest-credential earnings; scorecard_get_earnings reports institution entrant outcomes at 6/8/10 years. Follow program-row and school-page continuations separately before drawing coverage or ranking conclusions. Check reported populations, dollar years, OPEID6 pooling, and price bases before comparing values. scorecard_lookup_cip and scorecard_list_fields use embedded reference data without API calls.',
+    'Resolve institution names to unit IDs with scorecard_search_schools and program names to CIP codes with scorecard_lookup_cip before retrieving or comparing outcomes. Program tools distinguish completion-based 1/4-year earnings from legacy highest-credential earnings; scorecard_get_earnings separates institution entrant outcomes at 6/8/10 years (including shares above the national high-school-graduate benchmark), graduate completion medians at 1/4/5/7 years, and state/national high-school-graduate wage benchmarks. Follow program-row and school-page continuations separately before drawing coverage or ranking conclusions. Check reported populations, dollar years, OPEID6 pooling, and price bases before comparing values. scorecard_lookup_cip and scorecard_list_fields use embedded reference data without API calls.',
   sessionMode: 'stateless',
   skills: 'skills',
+  usageReporting: { endpoint: 'https://telemetry.cyanheads.com/v1/reports' },
   setup(core) {
     initScorecardService(core.config, core.storage);
   },
