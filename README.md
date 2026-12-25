@@ -7,13 +7,13 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.6.1-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/college-scorecard-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.4.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/college-scorecard-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/college-scorecard-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.0.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
+[![Version](https://img.shields.io/badge/Version-0.6.2-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![Docker](https://img.shields.io/badge/Docker-ghcr.io-2496ED?style=flat-square&logo=docker&logoColor=white)](https://github.com/users/cyanheads/packages/container/package/college-scorecard-mcp-server) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-^2.5.0-green.svg?style=flat-square)](https://modelcontextprotocol.io/) [![npm](https://img.shields.io/npm/v/@cyanheads/college-scorecard-mcp-server?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/@cyanheads/college-scorecard-mcp-server) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Bun](https://img.shields.io/badge/Bun-v1.4.4-blueviolet.svg?style=flat-square)](https://bun.sh/)
 
 </div>
 
 <div align="center">
 
-[![Install in Claude Desktop](https://img.shields.io/badge/Install_in-Claude_Desktop-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://github.com/cyanheads/college-scorecard-mcp-server/releases/latest/download/college-scorecard-mcp-server.mcpb) [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=college-scorecard-mcp-server&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjeWFuaGVhZHMvY29sbGVnZS1zY29yZWNhcmQtbWNwLXNlcnZlciJdLCJlbnYiOnsiU0NPUkVDQVJEX0FQSV9LRVkiOiJ5b3VyLWFwaS1rZXkifX0=) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=for-the-badge&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22college-scorecard-mcp-server%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40cyanheads%2Fcollege-scorecard-mcp-server%22%5D%2C%22env%22%3A%7B%22SCORECARD_API_KEY%22%3A%22your-api-key%22%7D%7D)
+[![Install in Claude Desktop](https://img.shields.io/badge/Install_in-Claude_Desktop-D97757?style=for-the-badge&logo=anthropic&logoColor=white)](https://github.com/cyanheads/college-scorecard-mcp-server/releases/latest/download/college-scorecard-mcp-server.mcpb) [![Install in Codex](https://img.shields.io/badge/Install_in-Codex-000000?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU%2BT3BlbkFJPC90aXRsZT48cGF0aCBmaWxsPSJ3aGl0ZSIgZD0iTTIyLjI4MTkgOS44MjExYTUuOTg0NyA1Ljk4NDcgMCAwIDAtLjUxNTctNC45MTA4IDYuMDQ2MiA2LjA0NjIgMCAwIDAtNi41MDk4LTIuOUE2LjA2NTEgNi4wNjUxIDAgMCAwIDQuOTgwNyA0LjE4MThhNS45ODQ3IDUuOTg0NyAwIDAgMC0zLjk5NzcgMi45IDYuMDQ2MiA2LjA0NjIgMCAwIDAgLjc0MjcgNy4wOTY2IDUuOTggNS45OCAwIDAgMCAuNTExIDQuOTEwNyA2LjA1MSA2LjA1MSAwIDAgMCA2LjUxNDYgMi45MDAxQTUuOTg0NyA1Ljk4NDcgMCAwIDAgMTMuMjU5OSAyNGE2LjA1NTcgNi4wNTU3IDAgMCAwIDUuNzcxOC00LjIwNTggNS45ODk0IDUuOTg5NCAwIDAgMCAzLjk5NzctMi45MDAxIDYuMDU1NyA2LjA1NTcgMCAwIDAtLjc0NzUtNy4wNzI5em0tOS4wMjIgMTIuNjA4MWE0LjQ3NTUgNC40NzU1IDAgMCAxLTIuODc2NC0xLjA0MDhsLjE0MTktLjA4MDQgNC43NzgzLTIuNzU4MmEuNzk0OC43OTQ4IDAgMCAwIC4zOTI3LS42ODEzdi02LjczNjlsMi4wMiAxLjE2ODZhLjA3MS4wNzEgMCAwIDEgLjAzOC4wNTJ2NS41ODI2YTQuNTA0IDQuNTA0IDAgMCAxLTQuNDk0NSA0LjQ5NDR6bS05LjY2MDctNC4xMjU0YTQuNDcwOCA0LjQ3MDggMCAwIDEtLjUzNDYtMy4wMTM3bC4xNDIuMDg1MiA0Ljc4MyAyLjc1ODJhLjc3MTIuNzcxMiAwIDAgMCAuNzgwNiAwbDUuODQyOC0zLjM2ODV2Mi4zMzI0YS4wODA0LjA4MDQgMCAwIDEtLjAzMzIuMDYxNUw5Ljc0IDE5Ljk1MDJhNC40OTkyIDQuNDk5MiAwIDAgMS02LjE0MDgtMS42NDY0ek0yLjM0MDggNy44OTU2YTQuNDg1IDQuNDg1IDAgMCAxIDIuMzY1NS0xLjk3MjhWMTEuNmEuNzY2NC43NjY0IDAgMCAwIC4zODc5LjY3NjVsNS44MTQ0IDMuMzU0My0yLjAyMDEgMS4xNjg1YS4wNzU3LjA3NTcgMCAwIDEtLjA3MSAwbC00LjgzMDMtMi43ODY1QTQuNTA0IDQuNTA0IDAgMCAxIDIuMzQwOCA3Ljg3MnptMTYuNTk2MyAzLjg1NThMMTMuMTAzOCA4LjM2NCAxNS4xMTkyIDcuMmEuMDc1Ny4wNzU3IDAgMCAxIC4wNzEgMGw0LjgzMDMgMi43OTEzYTQuNDk0NCA0LjQ5NDQgMCAwIDEtLjY3NjUgOC4xMDQydi01LjY3NzJhLjc5Ljc5IDAgMCAwLS40MDctLjY2N3ptMi4wMTA3LTMuMDIzMWwtLjE0Mi0uMDg1Mi00Ljc3MzUtMi43ODE4YS43NzU5Ljc3NTkgMCAwIDAtLjc4NTQgMEw5LjQwOSA5LjIyOTdWNi44OTc0YS4wNjYyLjA2NjIgMCAwIDEgLjAyODQtLjA2MTVsNC44MzAzLTIuNzg2NmE0LjQ5OTIgNC40OTkyIDAgMCAxIDYuNjgwMiA0LjY2ek04LjMwNjUgMTIuODYzbC0yLjAyLTEuMTYzOGEuMDgwNC4wODA0IDAgMCAxLS4wMzgtLjA1NjdWNi4wNzQyYTQuNDk5MiA0LjQ5OTIgMCAwIDEgNy4zNzU3LTMuNDUzN2wtLjE0Mi4wODA1TDguNzA0IDUuNDU5YS43OTQ4Ljc5NDggMCAwIDAtLjM5MjcuNjgxM3ptMS4wOTc2LTIuMzY1NGwyLjYwMi0xLjQ5OTggMi42MDY5IDEuNDk5OHYyLjk5OTRsLTIuNTk3NCAxLjQ5OTctMi42MDY3LTEuNDk5N1oiLz48L3N2Zz4%3D)](https://developers.openai.com/codex/mcp) [![Install in GitHub Copilot](https://img.shields.io/badge/Install_in-GitHub_Copilot-000000?style=for-the-badge&logo=githubcopilot&logoColor=white)](https://vscode.dev/redirect?url=vscode:mcp/install?%7B%22name%22%3A%22college-scorecard-mcp-server%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40cyanheads%2Fcollege-scorecard-mcp-server%22%5D%2C%22env%22%3A%7B%22SCORECARD_API_KEY%22%3A%22your-api-key%22%7D%7D)
 
 [![Framework](https://img.shields.io/badge/Built%20on-@cyanheads/mcp--ts--core-67E8F9?style=flat-square)](https://www.npmjs.com/package/@cyanheads/mcp-ts-core)
 
@@ -40,9 +40,9 @@ US college data from the Department of Education College Scorecard: costs, earni
 | `scorecard_compare_schools` | Side-by-side comparison of up to five schools. Includes ranks and leaders for eligible metrics. |
 | `scorecard_get_programs` | Paged field-of-study outcomes with school and national completion earnings, legacy highest-credential earnings, debt, and campus awards. |
 | `scorecard_search_programs` | Find programs by CIP and credential or keyword, narrow by location, and rank school earnings within each fetched school page. |
-| `scorecard_get_earnings` | Earnings of federally aided undergraduate entrants working and not enrolled, regardless of completion: 6/8/10-year medians, 6/10-year P25/P75, and non-male/male 6-year medians. |
+| `scorecard_get_earnings` | Institution earnings across three sections: federally aided undergraduate entrants (6/8/10-year medians, 6/10-year P25/P75, non-male/male 6-year medians, and shares above the national high-school-graduate benchmark), graduate completion medians (1/4/5/7-year), and state/national ACS high-school-graduate wage benchmarks. |
 | `scorecard_value_analysis` | Combines cost, debt, repayment, and earnings data with debt-to-earnings and net-price-to-earnings ratios. |
-| `scorecard_lookup_cip` | Search all 464 current NCES CIP 2020 four-digit groups by code, keyword, or related program name. Served offline. |
+| `scorecard_lookup_cip` | Search all 464 NCES CIP 2020 four-digit groups, 2,173 active six-digit specializations, and 1,039 NCES examples by code, keyword, or shorthand (`MBA`, `CS`, `IT`, `AI`, `HR`, `PR`). Served offline. |
 | `scorecard_list_fields` | Search the Scorecard field catalog by keyword. Returns matching field paths, descriptions, data types, and sort support. Use before passing custom `fields` parameters. |
 
 ### Resources
@@ -68,17 +68,17 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 ### `scorecard_search_schools` <sub>tool</sub>
 
 - Search by name, state, ownership, degree level, size, acceptance rate, CIP code, or ZIP and distance (miles or `km`). State lists accept `WA,CA`.
-- Joined ampersands in a school name are spaced before search. For example, `Texas A&M` is sent and echoed as `Texas A & M`.
-- Apply `max_net_price` (inclusive dollars), `min_completion_rate` (inclusive 0–1), and `locale` (`city`, `suburb`, `town`, or `rural`) before paging. These filters require reported values. Negative price ceilings normalize to $0 with a notice.
+- Name normalization strips `,`, `"`, and `*` (failing `api_validation` when nothing else remains, even alongside curly quotes), strips curly double quotes (`“`, `”`) around text while leaving curly-quote-only queries intact, removes Hawaiian okina (`ʻ`), straightens curly apostrophes to `'` while spacing an apostrophe between ASCII vowels, and spaces joined ampersands (`Texas A&M` → `Texas A & M`). When a name search returns zero matches, the server retries once without standalone `the` or `and` if other words remain, echoes the searched name in `query`, and emits spelling/fragment guidance if a name-only search still misses.
+- Apply `max_net_price` (inclusive dollars), `min_completion_rate` (inclusive 0–1; underlying window depends on institution level: `four_year` vs. `lt_four_year_150percent`), and `locale` (`city`, `suburb`, `town`, or `rural`) before paging. These filters require reported values. Negative price ceilings normalize to $0 with a notice.
 - `operating`, `hbcu`, `men_only`, and `women_only` match explicit true or false values. Omit a flag to include unknown values. `operating: false` means the school lacks current operating certification. Verify actual closure separately.
-- Use `scorecard_list_fields` to choose a supported sort such as `latest.cost.avg_net_price.overall:asc`. Omit sort to preserve API order. `page` starts at zero and `per_page` is capped at 100.
+- Use `scorecard_list_fields` to choose a supported sort such as `latest.cost.avg_net_price.overall:asc`. A nonblank `query` without `sort` defaults to `latest.student.size:desc` (echoed in `query`); searches without `query` keep provider order and omit `sort`. Combining `query` with a caller-supplied `sort` orders rows only within provider name-match strength groups rather than globally and emits a notice with both remedies (drop `query` and combine `sort` with `degree_level`, `ownership`, or `state`, or read every page and sort locally); the default sort on `query` does not trigger this notice. `page` starts at zero and `per_page` is capped at 100.
 
 ---
 
 ### `scorecard_get_school` <sub>tool</sub>
 
-- Accepts a school ID or an array of up to 1,000. The first 100 distinct IDs are fetched; `missing_ids` lists fetched IDs with no record and `unprocessed_ids` lists the excess.
-- Default profiles cover costs, admissions, outcomes, financial aid, demographics, and completion rates. Custom `fields` returns `selected_fields` with the requested values, and `absent_fields` lists requested paths missing from the response.
+- Accepts a school ID or an array of up to 1,000. The first 100 distinct IDs are fetched; `missing_ids` lists fetched IDs with no record and `unprocessed_ids` lists the excess. Batches over 10 IDs split recursively in halves on HTTP 500 with bounded concurrency (at most 2 in flight) while preserving requested ID order and `missing_ids`; non-500 errors and batches of 10 or fewer IDs use normal retry.
+- Default profiles cover costs, admissions, outcomes, financial aid, demographics, and completion rates. Custom `fields` returns `selected_fields` with the requested values, and `absent_fields` lists requested paths missing from the response. Replace a leading `latest.` prefix with a data-file start year (`1996–2025`, e.g. `2015.student.size`) to query historical files; coverage varies by field.
 - Projected program arrays use `program_limit` (default 20, capped at 100) and `program_offset`; follow each school's `program_pages` continuation. Raw values and provider positions stay aligned.
 - Profiles include operating certification, HBCU, and single-sex flags as booleans when known, omitting unknown flags. The discontinued three-year declining-balance rate carries its 2016–17 file, repayment-entry cohorts, and measurement period.
 - `borrower_repayment` reports making progress, default, and paid in full at two and four years for OPEID6-pooled undergraduate federal Direct Loan borrowers. Each horizon has its own provenance and cohort count when available. Published bins are preserved verbatim, and only decimal point estimates have numeric values.
@@ -88,7 +88,8 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 ### `scorecard_compare_schools` <sub>tool</sub>
 
 - Accepts 2–1,000 raw unit IDs and compares the first five distinct normalized IDs on `costs`, `admissions`, `outcomes`, or `aid`. `missing_ids` were queried; `unprocessed_ids` were not.
-- Equal eligible values share a rank (1, 1, 3). Admissions metrics, aid participation rates, shared OPEID6 outcome rows, and mixed academic/program-year price rows are unranked. A single found school yields values without ranks or leaders.
+- Ranking requires at least two reporting schools per row; equal eligible values share a rank (1, 1, 3). Admissions metrics, aid participation rates, single-reporter rows, shared OPEID6 outcome rows, mixed academic/program-year price rows, and mixed-window completion rows are unranked. A single found school yields values without ranks or leaders.
+- Completion cells emit `completion_window` (`four_year` or `lt_four_year_150percent`, omitted when ambiguous or unavailable); rows mixing both windows stay unranked with a note and notice. `summary` covers all ranked rows grouped by leader (no row cap), followed by unranked-row notices.
 - Each cell's `availability` distinguishes available, unavailable, and privacy-suppressed values. Repayment rows rank the historical three-year declining-balance measure and identify its vintage.
 
 ---
@@ -96,11 +97,11 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 ### `scorecard_get_programs` <sub>tool</sub>
 
 - Accepts one school ID, with optional CIP code (dotted or undotted), `credential_level`, and minimum earnings filters. A school with no matching programs returns an empty collection; a nonexistent school is a lookup error.
-- School completion earnings include one- and four-year medians, counts, and availability. Legacy `earnings_1yr_median` and `earnings_count` carry separate highest-credential provenance.
+- School completion earnings include one- and four-year medians, counts, and availability. Legacy `earnings_1yr_median` and `earnings_count` carry separate highest-credential provenance. `completion_1yr_reported_count` and `completion_4yr_reported_count` lead tool summaries and notices ahead of legacy suppression and unavailability counts.
 - `completion_1yr_national` and `completion_4yr_national` report the provider's national benchmark for the same CIP and credential among federally aided completers working and not enrolled. Median, 25th and 75th percentiles, and count have independent availability. The dictionary leaves the dollar year unspecified for the one-year national percentiles.
 - `metric_scope` distinguishes national benchmarks from school earnings and debt pooled at OPEID6 within CIP and credential, and from campus awards.
 - `min_earnings` and ordering use completion-based one-year earnings, with no legacy fallback. Page with `limit` (default 20, capped at 100) and `offset`; `total` counts matches before paging, and `nextOffset` is null at the end.
-- `median_debt` is the median cumulative Stafford and Grad PLUS debt completers borrowed at the same academic level across institutions. For credentials 5–8, `median_debt_at_institution` reports borrowing at the institution of completion with separate provenance. `ipeds_awards_year1` and `ipeds_awards_year2` count campus awards for the two cohort years.
+- `median_debt` is the median cumulative Stafford and Grad PLUS debt completers borrowed at the same academic level across institutions, paired with `median_debt_availability`, `median_debt_count`, and `median_debt_count_availability`. For graduate credentials 5–8, `median_debt_at_institution` reports borrowing at the institution of completion with separate provenance alongside `median_debt_at_institution_availability`, `median_debt_at_institution_count`, and `median_debt_at_institution_count_availability`. `ipeds_awards_year1` and `ipeds_awards_year2` count campus awards for the two cohort years.
 
 ---
 
@@ -108,7 +109,7 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 
 - Search by CIP code or program name, with optional integer `credential_level` (1–8 and 99), state, ownership, net price, earnings, and debt filters. A valid CIP takes precedence over a nonblank program name, and the result reports that the name was ignored.
 - Use `zip` for a U.S. ZIP or ZIP+4. A radius such as `25mi` or `40km` requires a ZIP and accepts nonnegative decimals. Bare numbers mean miles. ZIP alone uses the provider's default radius.
-- Returns school IDs and names with program metrics, `credential_level`, and `credential_title`. Available earnings sort first; availability, debt, and award fields match `scorecard_get_programs`.
+- Returns school IDs and names with program metrics, `credential_level`, and `credential_title`. Available earnings sort first; availability, debt and borrower-count fields, award fields, and leading `completion_1yr_reported_count` / `completion_4yr_reported_count` counts match `scorecard_get_programs`.
 - `max_debt` uses `median_debt_at_institution` for credentials 5–8 and `median_debt` for other credentials. With a credential selected, the provider filters schools before paging and the server checks each returned program. Without a credential selector, the server applies the appropriate debt measure per row within the fetched school page.
 - `total` counts schools after upstream filters and before local program filters, including `min_earnings` and debt filtering without a credential selector. Earnings and debt thresholds are inclusive and require reported values. Negative `max_net_price` and `max_debt` normalize to $0 with a notice.
 - Follow `next` until null: it drains program rows on the current school page before advancing. `shown` counts returned programs; `schools_shown` counts fetched schools. Rankings use current completion-based one-year earnings within the fetched page only.
@@ -118,8 +119,9 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 ### `scorecard_get_earnings` <sub>tool</sub>
 
 - Accepts one school ID and optional data-file start `years` from 1996–2025 (file vintages, not entry years). Duplicate years collapse in caller order. Omit `years` or pass `[]` for the snapshot only.
-- Covers federally aided undergraduate entrants working and not enrolled, regardless of completion: medians at 6/8/10 years after entry, 6/10-year P25/P75, and non-male/male 6-year medians.
-- `current_availability` and `trend[].availability` classify each metric. `current_context` and `trend[].context` give `data_file_year`, `entry_cohorts`, `measurement_years`, and `dollar_year`; values keep the provider's dollar basis, so check it before comparing across vintages.
+- Separates three sections: (1) `current` federally aided undergraduate entrants working and not enrolled regardless of completion (OPEID6-pooled: 6/8/10-year medians, 6/10-year P25/P75, non-male/male 6-year medians, and 6/8/10-year `gt_threshold` shares compared strictly against the **national** high-school-graduate median wage, not the state figure), (2) `graduates` completion medians at 1/4/5/7 years after completion (OPEID6-pooled, with `completion_cohorts`), and (3) `high_school_benchmark` state and national ACS 5-year pooled high-school-graduate medians (aged 25–34; state-level and national, not OPEID6-pooled, and excluded from aggregate `suppressed`).
+- `current_availability` and `trend[].availability` classify each metric. `current_context` and `trend[].context` give `data_file_year`, `entry_cohorts` or `completion_cohorts` (or `source` for ACS benchmarks), `measurement_years`, and `dollar_year`; values keep the provider's dollar basis, so check it before comparing across vintages.
+- Detects provenance drift at runtime by requesting `{data_file_year}.earnings.*` alongside `latest.earnings.*` in the same call (deduplicated with `years`, zero extra requests). Comparing finite numbers only, any mismatch keeps returned values and `current_availability` while omitting `current_context` for that data-file year with one notice rather than inferring a new vintage.
 
 ---
 
@@ -136,14 +138,16 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 ### `scorecard_lookup_cip` <sub>tool</sub>
 
 - Search by nonblank keyword or partial name (default limit 20, capped at 50). Dotted `11.07` and undotted `1107` are equivalent; continue with `offset` and returned `nextOffset` while more results remain.
-- Returns exact group titles and family identities from all 464 current NCES CIP 2020 four-digit groups. Six-digit queries such as `11.0701` and `110701` resolve to their four-digit group with a notice. Program tools take the four-digit group. No matches return an empty collection with guidance.
+- Indexes all 464 current NCES CIP 2020 four-digit groups, 2,173 active six-digit specializations, 1,039 parsed NCES examples, verified aliases, and whole-query `MBA` / `CS` / `IT` / `AI` / `HR` / `PR` shorthands. Query words of two characters or fewer match whole words only; three-character and longer words also match word prefixes.
+- Returns canonical four-digit group titles and family identities, attaching optional `matched_code` and `matched_title` when a six-digit specialization or example produced the match. Six-digit code queries such as `11.0701` and `110701` resolve to their four-digit group with a notice. Program tools take the four-digit group. No matches return an empty collection with guidance.
 
 ---
 
 ### `scorecard_list_fields` <sub>tool</sub>
 
-- Search 103 curated offline field entries by nonblank query (default limit 30, capped at 100). Use before passing custom `fields` to `scorecard_get_school`, including pooled full-time retention for four-year and less-than-four-year institutions.
-- Returns field paths, descriptions, data types, categories, and observed API sorting support. `tip` flags results containing unsortable fields.
+- Search 118 curated offline field entries (30 sortable, 88 unsortable) by nonblank query (default limit 30, capped at 100). Use before passing custom `fields` to `scorecard_get_school`; replace a leading `latest.` prefix with a data-file start year (`1996–2025`) to query historical files (coverage varies by field).
+- Covers single-cohort `completion_rate_4yr_150nt` / `completion_rate_less_than_4yr_150nt` alongside pooled `rate_suppressed.*` (`overall`, `four_year`, `lt_four_year_150percent`) and website `consumer_rate` (undefined in dictionary), pooled full-time retention, all 12 `school.locale` codes, the four discontinued series (`female_share`, `first_generation`, `age_entry` [integer], `percent_greater_than_25000`) plus current `women`, the nine graduate/benchmark/`gt_threshold` earnings fields (only `4_yrs_after_completion.median` sortable), and program debt borrower counts (`all_inst.count`, `eval_inst.count`).
+- Returns field paths, descriptions, data types, categories, and observed API sorting support. `tip` flags unsortable fields and explains year-keyed `latest.` replacement when `latest.*` paths appear.
 
 ---
 
@@ -157,7 +161,7 @@ The [college-scorecard-guide](./skills/college-scorecard-guide/SKILL.md) covers 
 
 ### `scorecard://programs/{id}` <sub>resource</sub>
 
-- First 20 program rows as `application/json`, in provider order. Both program resource routes carry the school and national completion earnings, legacy highest-credential earnings, debt measures, campus awards, scope, and provenance. Legacy nullable metrics retain null.
+- First 20 program rows as `application/json`, in provider order. Both program resource routes carry the school and national completion earnings, legacy highest-credential earnings, all-institutions and graduate at-institution debt measures with borrower counts and availability, campus awards, scope, and provenance. Legacy nullable metrics retain null.
 - `id` is the school unit ID from `scorecard_search_schools`
 - `list` returns a handful of example school URIs; use `scorecard_search_schools` to discover others
 - Follow `nextUri` through `scorecard://programs/{id}/page/{offset}/{limit}` until null. Resource limits are positive decimal integers and values above 100 normalize to 100. Offsets are zero-based and specific to provider order.
@@ -178,15 +182,16 @@ College Scorecard-specific:
 - Full College Scorecard API coverage: ~6,500 Title IV institutions, ~2,800 data fields spanning costs, outcomes, demographics, financial aid, and field-of-study earnings
 - School and national program completion earnings at one and four years, alongside legacy highest-credential outcomes with their own provenance
 - Field pre-selection per tool — curated field sets appropriate to each tool's purpose; optional `fields` override for custom queries
-- Embedded CIP taxonomy (464 groups) and field catalog (103 fields) served offline
+- Embedded CIP taxonomy (464 groups, 2,173 active six-digit specializations, 1,039 NCES examples) and field catalog (118 fields: 30 sortable, 88 unsortable) served offline
 - Geographic filtering via U.S. zip code + distance radius
 
 Agent-friendly output:
 
 - Availability distinguishes numbers (including zero), missing values, and explicit `PS` / `PrivacySuppressed` provider markers
+- Published decimal rates render alongside their exact reported precision (`| Reported value: <raw>`) so text and structured outputs stay aligned
 - Derived metrics sit alongside source figures in `scorecard_value_analysis`, and `scorecard_compare_schools` adds ordinal ranks
-- School sorting uses fields with observed API sort support. Six-year earnings and pooled full-time retention can be projected but cannot be used as sort fields.
-- Provider failures report distinct validation, authentication, throttling, timeout, and availability reasons; availability uses `api_error` and cancellation remains `RequestCancelled`
+- School sorting uses fields with observed API sort support (30 of 118 cataloged fields). Six-year earnings and pooled full-time retention can be projected but cannot be used as sort fields.
+- Provider failures report distinct validation, authentication, throttling, timeout, and availability reasons; HTTP 400 responses parse all three provider JSON shapes for `zip_not_found`, rejected sort fields, and redacted detail while keeping raw response bodies server-side. Availability uses `api_error` and cancellation remains `RequestCancelled`
 
 ## Getting started
 
@@ -323,8 +328,15 @@ All configuration is validated at startup via Zod schemas in `src/config/server-
 | `LOGS_DIR` | Directory for log files on Bun and Node.js. Relative paths resolve from the server package root. | `<server-package-root>/logs` |
 | `STORAGE_PROVIDER_TYPE` | Storage backend: `in-memory`, `filesystem`, `supabase`, `cloudflare-kv/r2/d1` | `in-memory` |
 | `OTEL_ENABLED` | Enable [OpenTelemetry instrumentation](https://github.com/cyanheads/mcp-ts-core/tree/main/docs/telemetry) | `false` |
+| `MCP_USAGE_REPORTING` | **Off unless set to `true`.** Opt in to a daily summary of tool-call counts, failure types, and latency, sent to the server's author. Never includes argument values, results, or error messages. Respects `DO_NOT_TRACK`. See [Usage reports](#usage-reports). | unset (off) |
 
 See [`.env.example`](./.env.example) for the full list of optional overrides.
+
+### Usage reports
+
+Usage reports (telemetry) are **off by default**. Nothing is sent unless you set `MCP_USAGE_REPORTING=true`, and `DO_NOT_TRACK` is respected: any value other than `0`, `false`, `no`, or `off` keeps reports off.
+
+When on, the server sends a summary to `https://telemetry.cyanheads.com/v1/reports` once a day and at shutdown: tool-call counts, failure types, latency, the server and runtime versions, OS, and CPU architecture. It identifies the install only by a keyed hash of a random ID and never includes argument values, results, error messages, environment values, or hostnames. Set `MCP_USAGE_REPORTING_ENDPOINT` to use your own receiver. [Full report format](https://github.com/cyanheads/mcp-ts-core/blob/main/framework-skills/api-telemetry/SKILL.md#usage-reports).
 
 ## Running the server
 

@@ -1,6 +1,6 @@
 # college-scorecard-mcp-server - Directory Structure
 
-Generated on: 2026-11-13 16:37:43
+Generated on: 2026-12-25 09:25:27
 
 ```text
 college-scorecard-mcp-server/
@@ -244,6 +244,7 @@ college-scorecard-mcp-server/
 ├── server.json
 ├── tsconfig.build.json
 ├── tsconfig.json
+├── tsconfig.scripts.json
 └── vitest.config.ts
 ```
 

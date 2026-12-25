@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.6.2](changelog/0.6.x/0.6.2.md) — 2026-12-25
+
+Graduate earnings and high-school benchmarks, six-digit CIP search, provenance drift detection, and school search and comparison fixes.
+
 ## [0.6.1](changelog/0.6.x/0.6.1.md) — 2026-11-27
 
 Compare program earnings with national benchmarks and search for programs near a ZIP code.
