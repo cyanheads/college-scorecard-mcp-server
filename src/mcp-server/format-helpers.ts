@@ -1,5 +1,5 @@
 /**
- * @fileoverview Shared label helpers for formatting Scorecard API integer codes.
+ * @fileoverview Shared formatting helpers for Scorecard API codes and published rates.
  * @module mcp-server/format-helpers
  */
 
@@ -20,4 +20,10 @@ export function degreeLevelLabel(v: number | null | undefined): string {
     4: 'Entirely graduate-degree granting',
   };
   return map[v] ?? String(v);
+}
+
+/** Format a published decimal rate as a rounded percentage alongside the exact reported value. */
+export function formatReportedRate(v: number | null | undefined): string {
+  if (v == null) return 'Not available';
+  return `${(v * 100).toFixed(1)}% | Reported value: ${v}`;
 }

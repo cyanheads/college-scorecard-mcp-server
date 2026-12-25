@@ -95,7 +95,7 @@ export const FIELD_CATALOG: FieldEntry[] = [
   {
     path: 'school.locale',
     description:
-      'Urbanization: 11=city-large, 12=city-mid, 13=city-small, 21=suburb-large, 31=town-fringe, 41=rural-fringe',
+      'Urbanization: 11=city-large, 12=city-midsize, 13=city-small, 21=suburb-large, 22=suburb-midsize, 23=suburb-small, 31=town-fringe, 32=town-distant, 33=town-remote, 41=rural-fringe, 42=rural-distant, 43=rural-remote',
     type: 'integer',
     sortable: true,
     category: 'identity',
@@ -423,21 +423,48 @@ export const FIELD_CATALOG: FieldEntry[] = [
   // Completion / Outcomes
   {
     path: 'latest.completion.rate_suppressed.overall',
-    description: 'Completion rate at 150% normal time (overall)',
+    description:
+      'Completion rate at 150% normal time (overall; two-year pooled and suppressed for small cohorts)',
     type: 'float',
     sortable: true,
     category: 'completion',
   },
   {
+    path: 'latest.completion.rate_suppressed.four_year',
+    description:
+      'Completion rate for four-year institutions at 150% normal time (two-year pooled and suppressed for small cohorts)',
+    type: 'float',
+    sortable: false,
+    category: 'completion',
+  },
+  {
     path: 'latest.completion.rate_suppressed.lt_four_year_150percent',
-    description: 'Completion rate for <4-year programs at 150% time',
+    description:
+      'Completion rate for <4-year programs at 150% normal time (two-year pooled and suppressed for small cohorts)',
+    type: 'float',
+    sortable: false,
+    category: 'completion',
+  },
+  {
+    path: 'latest.completion.completion_rate_4yr_150nt',
+    description:
+      'Single-cohort (unpooled, unsuppressed) completion rate at 150% normal time for first-time, full-time students at four-year institutions; available in historical year files and distinct from pooled rate_suppressed.overall',
+    type: 'float',
+    sortable: false,
+    category: 'completion',
+  },
+  {
+    path: 'latest.completion.completion_rate_less_than_4yr_150nt',
+    description:
+      'Single-cohort (unpooled, unsuppressed) completion rate at 150% normal time for first-time, full-time students at less-than-four-year institutions; available in historical year files and distinct from pooled rate_suppressed.lt_four_year_150percent',
     type: 'float',
     sortable: false,
     category: 'completion',
   },
   {
     path: 'latest.completion.consumer_rate',
-    description: 'Consumer-friendly completion rate',
+    description:
+      'Website completion rate used by the College Scorecard site; not defined in the data dictionary and distinct from latest.completion.rate_suppressed.overall',
     type: 'float',
     sortable: true,
     category: 'completion',
@@ -485,9 +512,82 @@ export const FIELD_CATALOG: FieldEntry[] = [
   },
   {
     path: 'latest.earnings.6_yrs_after_entry.percent_greater_than_25000',
-    description: 'Share earning >$25k at 6 years',
+    description:
+      'Discontinued (2013–14 file; Treasury AY2006-07, AY2007-08 pooled cohort measured in CY2013, CY2014, 2016 dollars): share earning >$25k at 6 years. Use latest.earnings.6_yrs_after_entry.gt_threshold for current threshold data',
     type: 'float',
     sortable: true,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.1_yr_after_completion.median',
+    description:
+      'Median earnings of graduates working and not enrolled 1 year after completion (OPEID6 pooled)',
+    type: 'integer',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.4_yrs_after_completion.median',
+    description:
+      'Median earnings of graduates working and not enrolled 4 years after completion (OPEID6 pooled)',
+    type: 'integer',
+    sortable: true,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.5_yrs_after_completion.median',
+    description:
+      'Median earnings of graduates working and not enrolled 5 years after completion (OPEID6 pooled)',
+    type: 'integer',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.7_yrs_after_completion.median',
+    description:
+      'Median earnings of graduates working and not enrolled 7 years after completion (OPEID6 pooled)',
+    type: 'integer',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.hsearn.threshold.state',
+    description:
+      'State benchmark: median earnings of high-school graduates aged 25 to 34 in the institution state (ACS 5-year pooled; state-level, not OPEID6 pooled)',
+    type: 'integer',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.hsearn.threshold.national',
+    description:
+      'National benchmark: median earnings of high-school graduates aged 25 to 34 nationwide (ACS 5-year pooled)',
+    type: 'integer',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.6_yrs_after_entry.gt_threshold',
+    description:
+      'Share of entrants earning above the national high-school-graduate benchmark 6 years after entry (0–1, OPEID6 pooled; compared against the national benchmark, not the state figure)',
+    type: 'float',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.8_yrs_after_entry.gt_threshold',
+    description:
+      'Share of entrants earning above the national high-school-graduate benchmark 8 years after entry (0–1, OPEID6 pooled; compared against the national benchmark, not the state figure)',
+    type: 'float',
+    sortable: false,
+    category: 'earnings',
+  },
+  {
+    path: 'latest.earnings.10_yrs_after_entry.gt_threshold',
+    description:
+      'Share of entrants earning above the national high-school-graduate benchmark 10 years after entry (0–1, OPEID6 pooled; compared against the national benchmark, not the state figure)',
+    type: 'float',
+    sortable: false,
     category: 'earnings',
   },
 
@@ -568,21 +668,32 @@ export const FIELD_CATALOG: FieldEntry[] = [
   },
   {
     path: 'latest.student.demographics.first_generation',
-    description: 'Share of first-generation college students',
+    description:
+      'Discontinued (2016–17 file; NSLDS AY2015-16, AY2016-17 pooled earnings cohort): share of first-generation college students',
     type: 'float',
     sortable: false,
     category: 'demographics',
   },
   {
     path: 'latest.student.demographics.age_entry',
-    description: 'Average age at entry',
-    type: 'float',
+    description:
+      'Discontinued (2016–17 file; NSLDS AY2015-16, AY2016-17 pooled earnings cohort): average age at entry',
+    type: 'integer',
     sortable: false,
     category: 'demographics',
   },
   {
     path: 'latest.student.demographics.female_share',
-    description: 'Share of undergraduate students who are female',
+    description:
+      'Discontinued (2016–17 file; NSLDS AY2015-16, AY2016-17 pooled earnings cohort): share of students who are female. Use latest.student.demographics.women for current undergraduate enrollment',
+    type: 'float',
+    sortable: false,
+    category: 'demographics',
+  },
+  {
+    path: 'latest.student.demographics.women',
+    description:
+      'Current share of degree-seeking undergraduate enrollment who are women (IPEDS Fall enrollment; replaces discontinued female_share)',
     type: 'float',
     sortable: false,
     category: 'demographics',
@@ -667,6 +778,14 @@ export const FIELD_CATALOG: FieldEntry[] = [
     category: 'programs',
   },
   {
+    path: 'latest.programs.cip_4_digit.debt.staff_grad_plus.all.all_inst.count',
+    description:
+      'Count of completers with Stafford/Grad PLUS debt across institutions at the same academic level (pooled by OPEID6, CIP, and credential)',
+    type: 'integer',
+    sortable: false,
+    category: 'programs',
+  },
+  {
     path: 'latest.programs.cip_4_digit.counts.ipeds_awards1',
     description:
       'IPEDS awards in year 1 of the pooled debt cohort; not enrollment or unique students',
@@ -694,6 +813,14 @@ export const FIELD_CATALOG: FieldEntry[] = [
     path: 'latest.programs.cip_4_digit.debt.staff_grad_plus.all.eval_inst.median',
     description:
       'Median cumulative Stafford/Grad PLUS borrowing disbursed at the evaluated institution, at the same academic level',
+    type: 'integer',
+    sortable: false,
+    category: 'programs',
+  },
+  {
+    path: 'latest.programs.cip_4_digit.debt.staff_grad_plus.all.eval_inst.count',
+    description:
+      'Count of completers with Stafford/Grad PLUS debt disbursed at the evaluated institution, at the same academic level (pooled by OPEID6, CIP, and credential)',
     type: 'integer',
     sortable: false,
     category: 'programs',

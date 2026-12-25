@@ -176,8 +176,27 @@ describe('value-analysis real-service contracts', () => {
       const text = textOf(result);
       expect(text).toContain('$15,000');
       expect(text).toContain('$50,000');
-      expect(text).toContain('79.0%');
+      expect(text).toContain('79.0% | Reported value: 0.79');
+      expect(text).toContain('Completion Rate (150%): 82.0% | Reported value: 0.82');
       expect(text).toContain('0.34x');
+    });
+
+    it('renders zero graduation and repayment rates with exact reported values through the service', async () => {
+      serve({
+        'latest.repayment.repayment_cohort.3_year_declining_balance': 0,
+        'latest.completion.rate_suppressed.overall': 0,
+      });
+      const result = await runToolContract(valueAnalysisTool, { id: 236948 });
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toMatchObject({
+        repayment_progress_3yr: 0,
+        graduation_rate: 0,
+      });
+      const text = textOf(result);
+      expect(text).toContain(
+        '3-Year Repayment Progress (declining balance): 0.0% | Reported value: 0',
+      );
+      expect(text).toContain('Completion Rate (150%): 0.0% | Reported value: 0');
     });
 
     it.each(['public', 'private'])('preserves %s family-income selection', async (ownership) => {

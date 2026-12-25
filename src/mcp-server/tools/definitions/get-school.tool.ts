@@ -8,7 +8,11 @@ import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdown, markdownLink } from '@cyanheads/mcp-ts-core/utils';
 import { describeLegacyRepayment, LEGACY_REPAYMENT_CONTEXT } from '@/data/repayment-context.js';
-import { degreeLevelLabel, ownershipLabel } from '@/mcp-server/format-helpers.js';
+import {
+  degreeLevelLabel,
+  formatReportedRate,
+  ownershipLabel,
+} from '@/mcp-server/format-helpers.js';
 import {
   formatOperatingCertification,
   InstitutionContextSchema,
@@ -44,11 +48,6 @@ function profileBorrowerRepayment(record: RawSchoolRecord, notices: string[]) {
 function fmt(n: number | null | undefined, prefix = ''): string {
   if (n == null) return 'Not available';
   return `${prefix}${n.toLocaleString()}`;
-}
-
-function fmtPct(n: number | null | undefined): string {
-  if (n == null) return 'Not available';
-  return `${(n * 100).toFixed(1)}%`;
 }
 
 /** Resolve flattened provider keys and program leaves returned inside nested arrays. */
@@ -252,7 +251,7 @@ export const getSchoolTool = tool('scorecard_get_school', {
       .string()
       .optional()
       .describe(
-        'Optional comma-separated list of custom field paths from scorecard_list_fields. Overrides the default field set.',
+        'Optional comma-separated list of custom field paths from scorecard_list_fields. Overrides the default field set. Replace a leading latest. prefix with a data-file start year (1996–2025, e.g. 2015.student.size) to query historical files; coverage varies by field.',
       ),
   }),
 
@@ -675,7 +674,7 @@ export const getSchoolTool = tool('scorecard_get_school', {
         if (s.enrollment != null) lines.push(`**Enrollment:** ${s.enrollment.toLocaleString()}`);
 
         lines.push('\n**Admissions**');
-        lines.push(`Acceptance Rate: ${fmtPct(s.admission_rate)}`);
+        lines.push(`Acceptance Rate: ${formatReportedRate(s.admission_rate)}`);
         if (s.sat_average != null) lines.push(`SAT Average: ${s.sat_average}`);
         if (s.sat_reading_25 != null)
           lines.push(`SAT Reading: ${s.sat_reading_25}–${s.sat_reading_75 ?? 'N/A'}`);
@@ -702,11 +701,12 @@ export const getSchoolTool = tool('scorecard_get_school', {
 
         lines.push('\n**Financial Aid**');
         lines.push(`Median Debt at Graduation: ${fmt(s.median_debt, '$')}`);
-        if (s.pell_grant_rate != null) lines.push(`Pell Grant Rate: ${fmtPct(s.pell_grant_rate)}`);
+        if (s.pell_grant_rate != null)
+          lines.push(`Pell Grant Rate: ${formatReportedRate(s.pell_grant_rate)}`);
         if (s.federal_loan_rate != null)
-          lines.push(`Federal Loan Rate: ${fmtPct(s.federal_loan_rate)}`);
+          lines.push(`Federal Loan Rate: ${formatReportedRate(s.federal_loan_rate)}`);
         lines.push(
-          `3-Year Repayment Progress (declining balance): ${fmtPct(s.repayment_progress_3yr)}${s.repayment_progress_3yr != null ? ` | Reported value: ${s.repayment_progress_3yr}` : ''}`,
+          `3-Year Repayment Progress (declining balance): ${formatReportedRate(s.repayment_progress_3yr)}`,
         );
         if (s.repayment_progress_3yr_context)
           lines.push(
@@ -715,7 +715,7 @@ export const getSchoolTool = tool('scorecard_get_school', {
         if (s.borrower_repayment) lines.push(...formatBorrowerRepayment(s.borrower_repayment));
 
         lines.push('\n**Outcomes**');
-        lines.push(`Completion Rate (150%): ${fmtPct(s.completion_rate)}`);
+        lines.push(`Completion Rate (150%): ${formatReportedRate(s.completion_rate)}`);
         lines.push(`Median Earnings (6yr): ${fmt(s.earnings_6yr_median, '$')}`);
         if (s.earnings_6yr_p25 != null || s.earnings_6yr_p75 != null)
           lines.push(

@@ -49,7 +49,10 @@ export const listFieldsTool = tool('scorecard_list_fields', {
       )
       .describe('Matching field entries ranked by relevance.'),
     totalMatches: z.number().describe('Number of matching fields found.'),
-    tip: z.string().optional().describe('Usage tip for unsortable fields when relevant.'),
+    tip: z
+      .string()
+      .optional()
+      .describe('Usage tips for unsortable fields and year-keyed latest.* paths when relevant.'),
   }),
 
   enrichment: {
@@ -92,9 +95,19 @@ export const listFieldsTool = tool('scorecard_list_fields', {
     }
 
     const hasUnsortable = results.some((r) => !r.sortable);
-    const tip = hasUnsortable
-      ? 'Fields where sortable=false lack API sort support. Pass them in the fields parameter to retrieve their values.'
-      : undefined;
+    const hasLatest = results.some((r) => r.path.startsWith('latest.'));
+    const tips: string[] = [];
+    if (hasUnsortable) {
+      tips.push(
+        'Fields where sortable=false lack API sort support. Pass them in the fields parameter to retrieve their values.',
+      );
+    }
+    if (hasLatest) {
+      tips.push(
+        'Replace the leading latest. prefix with a data-file start year (1996–2025, e.g. 2015.student.size) to query historical files via scorecard_get_school fields; coverage varies by field.',
+      );
+    }
+    const tip = tips.length ? tips.join(' ') : undefined;
 
     return {
       query: input.query,

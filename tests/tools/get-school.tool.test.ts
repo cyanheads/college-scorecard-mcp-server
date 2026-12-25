@@ -6,6 +6,7 @@
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { createMockContext, getEnrichment } from '@cyanheads/mcp-ts-core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatReportedRate } from '@/mcp-server/format-helpers.js';
 import { getSchoolTool } from '@/mcp-server/tools/definitions/get-school.tool.js';
 
 const mockGetSchoolProfiles = vi.fn();
@@ -196,5 +197,91 @@ describe('getSchoolTool', () => {
     expect(text).toContain('236948');
     expect(text).toContain('11,839');
     expect(text).toContain('50,000');
+  });
+
+  it('documents year-keyed latest.* replacement in the fields input description (#69)', () => {
+    const desc = getSchoolTool.input.shape.fields.description;
+    expect(desc).toContain('latest.');
+    expect(desc).toContain('1996–2025');
+    expect(desc).toMatch(/coverage varies by field/i);
+  });
+
+  it.each([
+    { input: null, expected: 'Not available' },
+    { input: undefined, expected: 'Not available' },
+    { input: 0, expected: '0.0% | Reported value: 0' },
+    { input: 0.8664, expected: '86.6% | Reported value: 0.8664' },
+    { input: 0.7207013227, expected: '72.1% | Reported value: 0.7207013227' },
+  ])(
+    'formats published rates at the formatReportedRate seam ($input -> $expected)',
+    ({ input, expected }) => {
+      expect(formatReportedRate(input)).toBe(expected);
+    },
+  );
+
+  it('renders exact reported decimals for all five rate lines, handles zero, and keeps missing plain (#80)', () => {
+    const baseSchool = {
+      id: 236939,
+      name: 'Washington State University',
+      ownership: 'Public',
+      degree_level: "Bachelor's",
+    };
+
+    const populated = getSchoolTool.format!({
+      schools: [
+        {
+          ...baseSchool,
+          admission_rate: 0.8664,
+          pell_grant_rate: 0.349,
+          federal_loan_rate: 0.3142,
+          repayment_progress_3yr: 0.7207013227,
+          completion_rate: 0.6163,
+        },
+      ],
+      total_requested: 1,
+      total_found: 1,
+    });
+    const populatedText = (populated[0] as { text: string }).text;
+    expect(populatedText).toContain('Acceptance Rate: 86.6% | Reported value: 0.8664');
+    expect(populatedText).toContain('Pell Grant Rate: 34.9% | Reported value: 0.349');
+    expect(populatedText).toContain('Federal Loan Rate: 31.4% | Reported value: 0.3142');
+    expect(populatedText).toContain(
+      '3-Year Repayment Progress (declining balance): 72.1% | Reported value: 0.7207013227',
+    );
+    expect(populatedText).toContain('Completion Rate (150%): 61.6% | Reported value: 0.6163');
+
+    const zeroed = getSchoolTool.format!({
+      schools: [
+        {
+          ...baseSchool,
+          admission_rate: 0,
+          pell_grant_rate: 0,
+          federal_loan_rate: 0,
+          repayment_progress_3yr: 0,
+          completion_rate: 0,
+        },
+      ],
+      total_requested: 1,
+      total_found: 1,
+    });
+    const zeroText = (zeroed[0] as { text: string }).text;
+    expect(zeroText).toContain('Acceptance Rate: 0.0% | Reported value: 0');
+    expect(zeroText).toContain('Pell Grant Rate: 0.0% | Reported value: 0');
+    expect(zeroText).toContain('Federal Loan Rate: 0.0% | Reported value: 0');
+    expect(zeroText).toContain(
+      '3-Year Repayment Progress (declining balance): 0.0% | Reported value: 0',
+    );
+    expect(zeroText).toContain('Completion Rate (150%): 0.0% | Reported value: 0');
+
+    const absent = getSchoolTool.format!({
+      schools: [baseSchool],
+      total_requested: 1,
+      total_found: 1,
+    });
+    const absentText = (absent[0] as { text: string }).text;
+    expect(absentText).toContain('Acceptance Rate: Not available\n');
+    expect(absentText).toContain('3-Year Repayment Progress (declining balance): Not available\n');
+    expect(absentText).toContain('Completion Rate (150%): Not available\n');
+    expect(absentText).not.toContain('Reported value:');
   });
 });

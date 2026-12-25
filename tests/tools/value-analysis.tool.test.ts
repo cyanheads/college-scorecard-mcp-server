@@ -148,6 +148,42 @@ describe('valueAnalysisTool', () => {
     expect(text).toContain('79.0%');
   });
 
+  it('appends exact published decimals for graduation_rate and repayment_progress_3yr including zero', () => {
+    const base = {
+      school_id: 236939,
+      school_name: 'Washington State University',
+      net_price_basis: 'overall' as const,
+      borrower_repayment: [],
+      data_notes: [],
+    };
+    const populated = valueAnalysisTool.format!({
+      ...base,
+      repayment_progress_3yr: 0.7207013227,
+      graduation_rate: 0.6163,
+    });
+    const populatedText = (populated[0] as { text: string }).text;
+    expect(populatedText).toContain(
+      '3-Year Repayment Progress (declining balance): 72.1% | Reported value: 0.7207013227',
+    );
+    expect(populatedText).toContain('Completion Rate (150%): 61.6% | Reported value: 0.6163');
+
+    const zeroed = valueAnalysisTool.format!({
+      ...base,
+      repayment_progress_3yr: 0,
+      graduation_rate: 0,
+    });
+    const zeroText = (zeroed[0] as { text: string }).text;
+    expect(zeroText).toContain(
+      '3-Year Repayment Progress (declining balance): 0.0% | Reported value: 0',
+    );
+    expect(zeroText).toContain('Completion Rate (150%): 0.0% | Reported value: 0');
+
+    const absent = valueAnalysisTool.format!(base);
+    const absentText = (absent[0] as { text: string }).text;
+    expect(absentText).not.toContain('3-Year Repayment Progress (declining balance):');
+    expect(absentText).not.toContain('Completion Rate (150%):');
+  });
+
   // Regression (issue #6): 3-year repayment progress comes from
   // repayment_cohort.3_year_declining_balance — already a 0–1 decimal. The old
   // code read a borrower-count field and divided by 1000, producing absurd

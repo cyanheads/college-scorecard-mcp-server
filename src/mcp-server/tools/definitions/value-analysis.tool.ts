@@ -8,6 +8,7 @@ import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline } from '@cyanheads/mcp-ts-core/utils';
 import { describeLegacyRepayment, LEGACY_REPAYMENT_CONTEXT } from '@/data/repayment-context.js';
+import { formatReportedRate } from '@/mcp-server/format-helpers.js';
 import {
   formatOperatingCertification,
   InstitutionContextSchema,
@@ -433,7 +434,7 @@ export const valueAnalysisTool = tool('scorecard_value_analysis', {
       lines.push(`Median Debt at Graduation: $${result.median_debt.toLocaleString()}`);
     if (result.repayment_progress_3yr != null)
       lines.push(
-        `3-Year Repayment Progress (declining balance): ${(result.repayment_progress_3yr * 100).toFixed(1)}% | Reported value: ${result.repayment_progress_3yr}`,
+        `3-Year Repayment Progress (declining balance): ${formatReportedRate(result.repayment_progress_3yr)}`,
       );
     if (result.repayment_progress_3yr_context)
       lines.push(
@@ -441,7 +442,7 @@ export const valueAnalysisTool = tool('scorecard_value_analysis', {
       );
     lines.push(...formatBorrowerRepayment(result.borrower_repayment));
     if (result.graduation_rate != null)
-      lines.push(`Completion Rate (150%): ${(result.graduation_rate * 100).toFixed(1)}%`);
+      lines.push(`Completion Rate (150%): ${formatReportedRate(result.graduation_rate)}`);
 
     lines.push('\n**Earnings**');
     if (result.earnings_6yr_median != null)
