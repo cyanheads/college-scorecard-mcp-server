@@ -70,12 +70,19 @@ export function programMetricLines(row: ProgramMetrics): string[] {
   );
   if (row.suppression_note != null)
     lines.push(`- Suppression note: ${programText(row.suppression_note)}`);
-  if (row.median_debt != null)
-    lines.push(`- Median cumulative Stafford/Grad PLUS debt: $${programNumber(row.median_debt)}`);
-  if (row.median_debt_at_institution != null)
+  lines.push(
+    `- Median cumulative Stafford/Grad PLUS debt: ${metric(row.median_debt, row.median_debt_availability, '$')} | Borrower count: ${metric(row.median_debt_count, row.median_debt_count_availability)}`,
+  );
+  if (
+    row.median_debt_at_institution != null ||
+    row.median_debt_at_institution_availability != null ||
+    row.median_debt_at_institution_count != null ||
+    row.median_debt_at_institution_count_availability != null
+  ) {
     lines.push(
-      `- Median cumulative Stafford/Grad PLUS debt disbursed at this institution: $${programNumber(row.median_debt_at_institution)}`,
+      `- Median cumulative Stafford/Grad PLUS debt disbursed at this institution: ${metric(row.median_debt_at_institution, row.median_debt_at_institution_availability ?? 'unavailable', '$')} | Borrower count: ${metric(row.median_debt_at_institution_count, row.median_debt_at_institution_count_availability ?? 'unavailable')}`,
     );
+  }
   if (row.ipeds_awards_year1 != null)
     lines.push(`- IPEDS Awards (debt cohort year 1): ${programNumber(row.ipeds_awards_year1)}`);
   if (row.ipeds_awards_year2 != null)

@@ -70,14 +70,14 @@ it('leaves all admissions rows unranked on both surfaces', async () => {
   expect(text).not.toContain('**Summary:**');
 });
 
-it('skips aid participation rows before selecting three ranked leaders', async () => {
+it('skips aid participation rows and groups every ranked leader in summary', async () => {
   const result = await runToolContract(compareSchoolsTool, { ids: [1, 2], topic: 'aid' });
   const data = compareSchoolsTool.output.parse(result.structuredContent);
   expect(
     data.rows.slice(0, 2).every((row) => row.values.every((value) => value.rank === undefined)),
   ).toBe(true);
   expect(data.summary).toBe(
-    'School 1 leads on Median Debt at Graduation; School 1 and School 2 tie for best on 3-Year Repayment Progress; School 1 leads on Avg Net Price (overall)',
+    'School 1 leads on Median Debt at Graduation, Avg Net Price (overall); School 1 and School 2 tie for best on 3-Year Repayment Progress',
   );
   const text = result.content
     .filter((block) => block.type === 'text')

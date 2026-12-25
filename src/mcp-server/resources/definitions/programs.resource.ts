@@ -15,7 +15,7 @@ export const programsResource = resource('scorecard://programs/{id}', {
   name: 'scorecard-programs',
   title: 'School Programs',
   description:
-    'First 20 program rows in provider order, with school earnings, national CIP and credential benchmarks, all-institutions and graduate at-institution debt, campus awards, and dictionary provenance. School earnings and debt pool by OPEID6 within CIP and credential. Follow nextUri for remaining rows.',
+    'First 20 program rows in provider order, with school earnings, national CIP and credential benchmarks, all-institutions and graduate at-institution debt with borrower counts and availability, campus awards, and dictionary provenance. School earnings and debt pool by OPEID6 within CIP and credential. Follow nextUri for remaining rows.',
   mimeType: 'application/json',
   params: z.object({
     id: SchoolIdStringSchema,

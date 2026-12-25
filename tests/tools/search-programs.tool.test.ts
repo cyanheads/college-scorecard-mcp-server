@@ -345,6 +345,8 @@ describe('searchProgramsTool', () => {
         },
       ],
       total_programs: 1,
+      completion_1yr_reported_count: 0,
+      completion_4yr_reported_count: 0,
       suppressed_count: 0,
       unavailable_count: 0,
     };
@@ -355,5 +357,92 @@ describe('searchProgramsTool', () => {
     expect(text).toContain('Computer Science');
     expect(text).toContain('University of Washington');
     expect(text).toContain('72,000');
+  });
+
+  it('reports current completion earnings counts before paging and surfaces partial coverage in summary and notice', async () => {
+    mockSearchPrograms.mockResolvedValue(
+      makeResponse([
+        makeProgramRecord({
+          'latest.programs.cip_4_digit': [
+            {
+              code: '5139',
+              title: 'Practical Nursing.',
+              credential: { level: 1, title: 'Undergraduate Certificate or Diploma' },
+              earnings: {
+                '1_yr': { overall_median_earnings: 0 },
+                '4_yr': { overall_median_earnings: 54000 },
+                highest: { '1_yr': { overall_median_earnings: 48000 } },
+              },
+              debt: { staff_grad_plus: { all: { all_inst: { median: 8510, count: 21 } } } },
+            },
+            {
+              code: '5108',
+              title: 'Allied Health.',
+              credential: { level: 1, title: 'Undergraduate Certificate or Diploma' },
+              earnings: {
+                '1_yr': { overall_median_earnings: null },
+                '4_yr': { overall_median_earnings: 49000 },
+                highest: { '1_yr': { overall_median_earnings: null } },
+              },
+              debt: { staff_grad_plus: { all: { all_inst: { median: null, count: 15 } } } },
+            },
+            {
+              code: '5202',
+              title: 'Business.',
+              credential: { level: 5, title: "Master's Degree" },
+              earnings: {
+                '1_yr': { overall_median_earnings: null },
+                '4_yr': { overall_median_earnings: null },
+                highest: { '1_yr': { overall_median_earnings: 'PS' } },
+              },
+              debt: {
+                staff_grad_plus: {
+                  all: {
+                    all_inst: { median: null, count: null },
+                    eval_inst: { median: 96504, count: null },
+                  },
+                },
+              },
+            },
+          ],
+        }),
+      ]),
+    );
+    const result = await runToolContract(searchProgramsTool, { limit: 1 });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      total_programs: 3,
+      shown: 1,
+      completion_1yr_reported_count: 1,
+      completion_4yr_reported_count: 2,
+      suppressed_count: 1,
+      unavailable_count: 1,
+      programs: [
+        {
+          program_code: '5139',
+          median_debt: 8510,
+          median_debt_availability: 'available',
+          median_debt_count: 21,
+          median_debt_count_availability: 'available',
+        },
+      ],
+    });
+    const text = result.content.map((b) => (b as { text?: string }).text ?? '').join('\n');
+    expect(text).toContain(
+      '**Schools Matched:** 1 | **Programs:** 3 | **Completion 1-yr reported:** 1 | **Completion 4-yr reported:** 2 | **Legacy earnings suppressed:** 1 | **Legacy earnings unavailable:** 1',
+    );
+    const notice = (result.structuredContent as { notice: string }).notice;
+    expect(notice).toContain('1 of 3');
+    expect(notice).toContain('2 of 3');
+    expect(notice.indexOf('Legacy highest-credential')).toBeGreaterThan(notice.indexOf('2 of 3'));
+  });
+
+  it('guides api_invalid_params recovery toward ZIP/distance and CIP codes without scorecard_list_fields', () => {
+    const recovery =
+      searchProgramsTool.errors?.find((e) => e.reason === 'api_invalid_params')?.recovery ?? '';
+    expect(recovery).toMatch(/ZIP/i);
+    expect(recovery).toMatch(/distance/i);
+    expect(recovery).toContain('scorecard_lookup_cip');
+    expect(recovery).not.toContain('scorecard_list_fields');
   });
 });

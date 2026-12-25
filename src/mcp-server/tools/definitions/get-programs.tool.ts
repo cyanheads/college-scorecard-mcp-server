@@ -110,7 +110,7 @@ const ProgramSchema = z.object({
 export const getProgramsTool = tool('scorecard_get_programs', {
   title: 'Get School Programs',
   description:
-    'Page through a school’s programs, ranked by school-specific one-year completion earnings. Includes separate completion and legacy earnings, national CIP and credential benchmarks, graduate at-institution debt, all-institutions debt, and campus awards. School earnings and debt pool by OPEID6 within CIP and credential. Use scorecard_lookup_cip to find CIP codes.',
+    'Page through a school’s programs, ranked by school-specific one-year completion earnings. Includes separate completion and legacy earnings, national CIP and credential benchmarks, all-institutions and graduate at-institution debt with borrower counts and availability, and campus awards. School earnings and debt pool by OPEID6 within CIP and credential. Use scorecard_lookup_cip to find CIP codes.',
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true },
 
   input: z.object({
@@ -171,6 +171,16 @@ export const getProgramsTool = tool('scorecard_get_programs', {
         'One page of matching programs, stably sorted by completion-based one-year earnings descending, with unavailable current earnings last.',
       ),
     total: z.number().describe('Total matching programs before row pagination.'),
+    completion_1yr_reported_count: z
+      .number()
+      .describe(
+        'Matching programs with available completion-based one-year median earnings, before row paging.',
+      ),
+    completion_4yr_reported_count: z
+      .number()
+      .describe(
+        'Matching programs with available completion-based four-year median earnings, before row paging.',
+      ),
     suppressed_count: z
       .number()
       .describe(
@@ -380,13 +390,25 @@ export const getProgramsTool = tool('scorecard_get_programs', {
     else if (input.offset > 0 && page.shown === 0)
       notices.push('This program offset is exhausted; use offset 0 to restart.');
 
+    const completion_1yr_reported_count = sorted.filter(
+      (p) => p.completion_1yr_availability === 'available',
+    ).length;
+    const completion_4yr_reported_count = sorted.filter(
+      (p) => p.completion_4yr_availability === 'available',
+    ).length;
     const suppressed_count = sorted.filter((p) => p.suppressed).length;
     const unavailable_count = sorted.filter(
       (p) => p.earnings_availability === 'unavailable',
     ).length;
-    if (suppressed_count > 0 || unavailable_count > 0) {
+    if (
+      sorted.length > 0 &&
+      (completion_1yr_reported_count < sorted.length ||
+        completion_4yr_reported_count < sorted.length ||
+        suppressed_count > 0 ||
+        unavailable_count > 0)
+    ) {
       notices.push(
-        `${suppressed_count} programs have confirmed privacy-suppressed earnings; ${unavailable_count} have unavailable earnings of unknown cause in the legacy highest-credential series. Ordering uses current completion-based one-year earnings.`,
+        `Current completion-based earnings reported for ${completion_1yr_reported_count} of ${sorted.length} programs (1-year) and ${completion_4yr_reported_count} of ${sorted.length} (4-year). Legacy highest-credential earnings: ${suppressed_count} confirmed privacy-suppressed, ${unavailable_count} unavailable with unknown cause. Ordering uses current completion-based one-year earnings.`,
       );
     }
     if (notices.length > 0) ctx.enrich.notice(notices.join(' '));
@@ -398,6 +420,8 @@ export const getProgramsTool = tool('scorecard_get_programs', {
       provenance: PROGRAM_PROVENANCE,
       school_id: record.id ?? Number(input.id),
       school_name: record['school.name'] ?? 'Unknown',
+      completion_1yr_reported_count,
+      completion_4yr_reported_count,
       suppressed_count,
       unavailable_count,
     };
@@ -407,7 +431,7 @@ export const getProgramsTool = tool('scorecard_get_programs', {
     const lines = [
       `## Programs at ${programText(result.school_name)} (ID: ${result.school_id})`,
       `OPEID6: ${result.ope6_id == null ? 'null' : programText(result.ope6_id)}`,
-      `**Total:** ${result.total} | **Legacy earnings suppressed:** ${result.suppressed_count} | **Legacy earnings unavailable:** ${result.unavailable_count}`,
+      `**Total:** ${result.total} | **Completion 1-yr reported:** ${result.completion_1yr_reported_count} | **Completion 4-yr reported:** ${result.completion_4yr_reported_count} | **Legacy earnings suppressed:** ${result.suppressed_count} | **Legacy earnings unavailable:** ${result.unavailable_count}`,
     ];
     for (const p of result.programs) {
       lines.push(

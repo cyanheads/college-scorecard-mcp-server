@@ -72,7 +72,9 @@ describe('programsResource', () => {
     const program = makeProgram({
       credential: { level: 5 },
       debt: {
-        staff_grad_plus: { all: { all_inst: { median: null }, eval_inst: { median: 41000 } } },
+        staff_grad_plus: {
+          all: { all_inst: { median: null, count: 15 }, eval_inst: { median: 41000, count: 12 } },
+        },
       },
       earnings: {
         '4_yr': { overall_median_earnings: 120000, overall_median_earnings_national: 107009 },
@@ -109,7 +111,13 @@ describe('programsResource', () => {
         {
           credential_level: 5,
           median_debt: null,
+          median_debt_availability: 'unavailable',
+          median_debt_count: 15,
+          median_debt_count_availability: 'available',
           median_debt_at_institution: 41000,
+          median_debt_at_institution_availability: 'available',
+          median_debt_at_institution_count: 12,
+          median_debt_at_institution_count_availability: 'available',
           completion_4yr_median: 120000,
           completion_4yr_national: {
             median: 107009,
@@ -123,8 +131,21 @@ describe('programsResource', () => {
         },
       ],
     });
-    const page = z.object({ programs: z.array(z.unknown()) });
-    expect(page.parse(first).programs[0]).toEqual(page.parse(next).programs[0]);
+    const page = z.object({ programs: z.array(z.record(z.string(), z.unknown())) });
+    const firstPrograms = page.parse(first).programs;
+    expect(firstPrograms[0]).toEqual(page.parse(next).programs[0]);
+    expect(firstPrograms[1]).toMatchObject({
+      median_debt: 18000,
+      median_debt_availability: 'available',
+      median_debt_count_availability: 'unavailable',
+    });
+    for (const key of [
+      'median_debt_at_institution',
+      'median_debt_at_institution_availability',
+      'median_debt_at_institution_count',
+      'median_debt_at_institution_count_availability',
+    ])
+      expect(firstPrograms[1]).not.toHaveProperty(key);
   });
 
   it('returns empty programs array when school has no programs', async () => {

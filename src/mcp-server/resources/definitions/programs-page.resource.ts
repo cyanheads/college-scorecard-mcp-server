@@ -12,7 +12,7 @@ export const programsPageResource = resource('scorecard://programs/{id}/page/{of
   name: 'scorecard-programs-page',
   title: 'School Programs Page',
   description:
-    'Page through programs in provider order with a zero-based offset and a positive limit capped at 100. Follow nextUri until null. Within each CIP and credential, school earnings and debt pool by OPEID6 and national benchmarks cover the country. Awards are campus-specific.',
+    'Page through programs in provider order with a zero-based offset and a positive limit capped at 100. Follow nextUri until null. Within each CIP and credential, school earnings and debt (with borrower counts and availability) pool by OPEID6 and national benchmarks cover the country. Awards are campus-specific.',
   mimeType: 'application/json',
   params: z.object({
     id: SchoolIdStringSchema,

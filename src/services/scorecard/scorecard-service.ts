@@ -9,12 +9,19 @@ import type { AppConfig } from '@cyanheads/mcp-ts-core/config';
 import {
   JsonRpcErrorCode,
   McpError,
+  requestCancelled,
   serviceUnavailable,
   validationError,
 } from '@cyanheads/mcp-ts-core/errors';
 import type { StorageService } from '@cyanheads/mcp-ts-core/storage';
-import { fetchWithTimeout, httpErrorFromResponse, withRetry } from '@cyanheads/mcp-ts-core/utils';
+import {
+  defaultIsTransient,
+  fetchWithTimeout,
+  httpErrorFromResponse,
+  withRetry,
+} from '@cyanheads/mcp-ts-core/utils';
 import { getServerConfig } from '@/config/server-config.js';
+import { EARNINGS_FIELDS, EARNINGS_REFERENCE_FIELDS } from '@/data/earnings-context.js';
 import { BORROWER_REPAYMENT_FIELDS } from '@/data/repayment-context.js';
 import {
   meaningfulText,
@@ -26,12 +33,94 @@ import {
 } from './input-normalization.js';
 import { programDebtSeries } from './program-outcomes.js';
 import {
+  PROGRAM_LEAF_FIELDS,
+  type RawSchoolRecord,
   SCHOOL_LOCALE_RANGES,
   type ScorecardApiResponse,
   type ScorecardSearchOptions,
 } from './types.js';
 
 const BASE_URL = 'https://api.data.gov/ed/collegescorecard/v1/schools';
+const MAX_PROFILE_SPLIT_BATCH = 10;
+const MAX_PROFILE_SPLIT_CONCURRENCY = 2;
+
+interface ParsedScorecardError {
+  error?: string;
+  input?: string;
+  message?: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Parse Scorecard HTTP 400 error bodies across `{ error }`, `{ errors: {...} }`, and `{ errors: [...] }`. */
+function parseScorecard400Body(rawBody: string): ParsedScorecardError | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed)) return undefined;
+  const entry = Array.isArray(parsed.errors)
+    ? parsed.errors[0]
+    : isRecord(parsed.errors)
+      ? parsed.errors
+      : isRecord(parsed.error)
+        ? parsed.error
+        : undefined;
+  if (!isRecord(entry)) return undefined;
+  const error =
+    typeof entry.error === 'string'
+      ? entry.error
+      : typeof entry.code === 'string'
+        ? entry.code
+        : undefined;
+  const input = typeof entry.input === 'string' ? entry.input : undefined;
+  const message = typeof entry.message === 'string' ? entry.message : undefined;
+  if (!error && !input && !message) return undefined;
+  return {
+    ...(error && { error }),
+    ...(input && { input }),
+    ...(message && { message }),
+  };
+}
+
+/** Normalize a Scorecard sort parameter into the column spellings the provider reports in 400 bodies. */
+function sortFieldCandidates(sortParam: string): Set<string> {
+  const base = sortParam.replace(/:(?:asc|desc)$/i, '').toLowerCase();
+  const stripped = base.replace(/^(?:latest|\d{4})\./, '');
+  return new Set([base, base.replaceAll('.', '_'), stripped, stripped.replaceAll('.', '_')]);
+}
+
+function extractSingleQuoted(text: string): string | undefined {
+  const start = text.indexOf("'");
+  if (start === -1) return undefined;
+  const end = text.indexOf("'", start + 1);
+  return end > start + 1 ? text.slice(start + 1, end) : undefined;
+}
+
+/** True when a parsed Scorecard 400 error specifically rejected `params.sort`. */
+function isRejectedSort(parsed: ParsedScorecardError, sortParam: string): boolean {
+  const input = parsed.input?.trim();
+  if (!input) return false;
+  const lower = input.toLowerCase();
+  const candidates = sortFieldCandidates(sortParam);
+  if (parsed.error === 'improper_parameter_format') {
+    return candidates.has(lower);
+  }
+  if (parsed.error === 'unknown_column') {
+    if (lower.includes('order clause') || candidates.has(lower)) return true;
+    const quoted = extractSingleQuoted(lower);
+    return quoted != null && candidates.has(quoted);
+  }
+  return false;
+}
+
+function isHttp500(error: unknown): error is McpError {
+  return error instanceof McpError && error.data?.status === 500;
+}
 
 /** The provider rejects an integer zero upper endpoint but accepts decimal zero. */
 function rangeThrough(max: number, min?: number): string {
@@ -117,29 +206,17 @@ const PROFILE_DEFAULT_FIELDS = [
   'latest.earnings.10_yrs_after_entry.working_not_enrolled.earnings_percentile.75',
 ].join(',');
 
-/** Default fields for earnings time series */
-const EARNINGS_DEFAULT_FIELDS = [
+/** Default fields for earnings snapshot, graduate outcomes, HS benchmarks, and provenance drift checks */
+const EARNINGS_DEFAULT_FIELD_LIST = [
   'id',
   'ope6_id',
   'school.name',
-  'latest.earnings.6_yrs_after_entry.median',
-  'latest.earnings.6_yrs_after_entry.working_not_enrolled.earnings_percentile.25',
-  'latest.earnings.6_yrs_after_entry.working_not_enrolled.earnings_percentile.75',
-  'latest.earnings.8_yrs_after_entry.median_earnings',
-  'latest.earnings.10_yrs_after_entry.median',
-  'latest.earnings.10_yrs_after_entry.working_not_enrolled.earnings_percentile.25',
-  'latest.earnings.10_yrs_after_entry.working_not_enrolled.earnings_percentile.75',
-  'latest.earnings.6_yrs_after_entry.median_earnings_non_male',
-  'latest.earnings.6_yrs_after_entry.median_earnings_male',
-].join(',');
+  ...Object.values(EARNINGS_FIELDS).map((suffix) => `latest.earnings.${suffix}`),
+  ...EARNINGS_REFERENCE_FIELDS,
+];
 
 /** Fields for program-level data */
-const PROGRAMS_DEFAULT_FIELDS = [
-  'id',
-  'ope6_id',
-  'school.name',
-  'latest.programs.cip_4_digit',
-].join(',');
+const PROGRAMS_DEFAULT_FIELDS = ['id', 'ope6_id', 'school.name', ...PROGRAM_LEAF_FIELDS].join(',');
 
 export class ScorecardService {
   private readonly apiKey: string;
@@ -167,14 +244,17 @@ export class ScorecardService {
   private fetchApi(
     params: Record<string, string | number | undefined>,
     ctx: Context,
+    options?: { retryOn500?: boolean; signal?: AbortSignal },
   ): Promise<ScorecardApiResponse> {
     const url = this.buildUrl(params);
+    const signal = options?.signal ?? ctx.signal;
+    const retryOn500 = options?.retryOn500 ?? true;
     ctx.log.debug('Fetching Scorecard API', { endpoint: BASE_URL });
     const apiError = { reason: 'api_error', ...ctx.recoveryFor('api_error') };
 
     return withRetry(
       async () => {
-        const response = await fetchWithTimeout(url, 30_000, ctx, { signal: ctx.signal });
+        const response = await fetchWithTimeout(url, 30_000, ctx, { signal });
         const text = await response.text();
 
         // Detect HTML error pages
@@ -192,9 +272,9 @@ export class ScorecardService {
           throw serviceUnavailable('Scorecard API returned non-JSON response.', apiError);
         }
 
-        if (body === null || typeof body !== 'object' || Array.isArray(body))
+        if (!isRecord(body))
           throw serviceUnavailable('Scorecard API returned unexpected response shape.', apiError);
-        const data = body as Record<string, unknown>;
+        const data = body;
 
         // Check for API-level errors
         if (data.error || (Array.isArray(data.errors) && data.errors.length > 0)) {
@@ -230,7 +310,10 @@ export class ScorecardService {
       {
         operation: 'ScorecardService.fetchApi',
         baseDelayMs: 1000,
-        signal: ctx.signal,
+        signal,
+        ...(!retryOn500 && {
+          isTransient: (error: unknown) => !isHttp500(error) && defaultIsTransient(error),
+        }),
       },
     ).catch((error: unknown) => {
       if (!(error instanceof McpError) || error.code === JsonRpcErrorCode.RequestCancelled)
@@ -249,6 +332,7 @@ export class ScorecardService {
         [JsonRpcErrorCode.InternalError]: 'api_internal',
       };
       const reason = reasons[error.code];
+      const rawBody = typeof error.data?.body === 'string' ? error.data.body : undefined;
       const data: Record<string, unknown> = {
         ...error.data,
         ...(reason && { reason, ...ctx.recoveryFor(reason) }),
@@ -264,9 +348,33 @@ export class ScorecardService {
         data.retryable = false;
       for (const key of ['body', 'responseBody', 'code', 'statusText'])
         if (typeof data[key] === 'string') data[key] = this.safeDetail(data[key]);
-      const message = data.status
+
+      let message = data.status
         ? `Scorecard API returned HTTP ${data.status}.`
         : this.safeDetail(error.message);
+
+      if (data.status === 400 && rawBody) {
+        const parsed = parseScorecard400Body(rawBody);
+        if (parsed) {
+          const sortParam = params.sort != null ? String(params.sort) : undefined;
+          if (parsed.error === 'zip_not_found') {
+            const zipParam = params.zip != null ? this.safeDetail(String(params.zip)) : undefined;
+            message = zipParam
+              ? `Scorecard API rejected ZIP code ${zipParam}: not included in the provider dataset.`
+              : 'Scorecard API rejected the ZIP code: not included in the provider dataset.';
+            data.recovery = { hint: 'Try a nearby ZIP code or filter by state instead.' };
+          } else if (sortParam && isRejectedSort(parsed, sortParam)) {
+            message = `Scorecard API does not support sorting by "${this.safeDetail(sortParam)}".`;
+            data.recovery = {
+              hint: 'Use scorecard_list_fields to find fields with API sort support, or omit sort.',
+            };
+          } else if (parsed.message) {
+            const detail = this.safeDetail(parsed.message).trim();
+            if (detail) message = `Scorecard API returned HTTP 400: ${detail}`;
+          }
+        }
+      }
+
       throw new McpError(error.code, message, data);
     });
   }
@@ -328,7 +436,7 @@ export class ScorecardService {
     return this.fetchApi(params, ctx);
   }
 
-  /** Fetch one or more school profiles by ID */
+  /** Fetch one or more school profiles by ID, splitting oversized batches on HTTP 500. */
   getSchoolProfiles(
     ids: Array<string | number>,
     fields: string | undefined,
@@ -348,16 +456,144 @@ export class ScorecardService {
       ?.split(',')
       .map((field) => field.trim())
       .filter(Boolean);
+    const resolvedFields = selected?.length
+      ? [...new Set(['id', 'school.name', 'ope6_id', ...selected])].join(',')
+      : PROFILE_DEFAULT_FIELDS;
 
-    const params: Record<string, string | number | undefined> = {
-      id: processed.join(','),
-      fields: selected?.length
-        ? [...new Set(['id', 'school.name', 'ope6_id', ...selected])].join(',')
-        : PROFILE_DEFAULT_FIELDS,
-      per_page: processed.length,
+    if (processed.length <= MAX_PROFILE_SPLIT_BATCH) {
+      return this.fetchApi(
+        {
+          id: processed.join(','),
+          fields: resolvedFields,
+          per_page: processed.length,
+        },
+        ctx,
+      );
+    }
+
+    return this.fetchSchoolProfileBatches(processed, resolvedFields, ctx);
+  }
+
+  /** Fetch > 10 school profiles, halving on HTTP 500 with bounded concurrency. */
+  private async fetchSchoolProfileBatches(
+    processed: number[],
+    resolvedFields: string,
+    ctx: Context,
+  ): Promise<ScorecardApiResponse> {
+    try {
+      return await this.fetchApi(
+        {
+          id: processed.join(','),
+          fields: resolvedFields,
+          per_page: processed.length,
+        },
+        ctx,
+        { retryOn500: false },
+      );
+    } catch (error) {
+      if (ctx.signal.aborted || !isHttp500(error)) throw error;
+    }
+
+    const splitAbort = new AbortController();
+    const splitSignal = AbortSignal.any([ctx.signal, splitAbort.signal]);
+    let primaryError: unknown;
+    let active = 0;
+    const waiters: Array<() => void> = [];
+
+    const acquire = (): Promise<void> => {
+      if (active < MAX_PROFILE_SPLIT_CONCURRENCY) {
+        active++;
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        waiters.push(resolve);
+      });
+    };
+    const release = (): void => {
+      const next = waiters.pop();
+      if (next) next();
+      else active--;
     };
 
-    return this.fetchApi(params, ctx);
+    const splitHalves = (batch: number[]) => {
+      const mid = Math.ceil(batch.length / 2);
+      return Promise.allSettled([fetchBatch(batch.slice(0, mid)), fetchBatch(batch.slice(mid))]);
+    };
+
+    const fetchBatch = async (batch: number[]): Promise<RawSchoolRecord[]> => {
+      if (splitSignal.aborted) return [];
+      await acquire();
+      try {
+        if (splitSignal.aborted) return [];
+        const response = await this.fetchApi(
+          {
+            id: batch.join(','),
+            fields: resolvedFields,
+            per_page: batch.length,
+          },
+          ctx,
+          { retryOn500: batch.length <= MAX_PROFILE_SPLIT_BATCH, signal: splitSignal },
+        );
+        return response.results;
+      } catch (error) {
+        if (!(batch.length > MAX_PROFILE_SPLIT_BATCH && !splitSignal.aborted && isHttp500(error))) {
+          if (!ctx.signal.aborted && primaryError === undefined) {
+            primaryError = error;
+            splitAbort.abort();
+          }
+          throw error;
+        }
+      } finally {
+        release();
+      }
+
+      const settled = await splitHalves(batch);
+      if (ctx.signal.aborted || primaryError !== undefined) {
+        const rejected = settled.find(
+          (entry): entry is PromiseRejectedResult => entry.status === 'rejected',
+        );
+        throw rejected?.reason ?? primaryError;
+      }
+      return settled.flatMap((entry) => (entry.status === 'fulfilled' ? entry.value : []));
+    };
+
+    const settled = await splitHalves(processed);
+
+    if (ctx.signal.aborted) {
+      const cancelled = settled.find(
+        (entry): entry is PromiseRejectedResult =>
+          entry.status === 'rejected' &&
+          entry.reason instanceof McpError &&
+          entry.reason.code === JsonRpcErrorCode.RequestCancelled,
+      );
+      throw cancelled?.reason ?? requestCancelled('School profile batch request was cancelled.');
+    }
+    if (primaryError !== undefined) throw primaryError;
+    const unexpectedRejection = settled.find(
+      (entry): entry is PromiseRejectedResult => entry.status === 'rejected',
+    );
+    if (unexpectedRejection) throw unexpectedRejection.reason;
+
+    const byId = new Map<number, RawSchoolRecord>();
+    for (const entry of settled) {
+      if (entry.status !== 'fulfilled') continue;
+      for (const record of entry.value) {
+        if (record.id != null) byId.set(record.id, record);
+      }
+    }
+    const ordered = processed.flatMap((id) => {
+      const record = byId.get(id);
+      return record ? [record] : [];
+    });
+
+    return {
+      metadata: {
+        total: ordered.length,
+        page: 0,
+        per_page: processed.length,
+      },
+      results: ordered,
+    };
   }
 
   /**
@@ -395,19 +631,15 @@ export class ScorecardService {
         'Earnings years must be published data-file start years from 1996 through 2025.',
         { reason: 'api_validation', ...ctx.recoveryFor('api_validation') },
       );
-    const yearFields =
-      years.length > 0
-        ? [...new Set(years)]
-            .flatMap((y) => [
-              `${y}.earnings.6_yrs_after_entry.median`,
-              `${y}.earnings.10_yrs_after_entry.median`,
-            ])
-            .join(',')
-        : '';
+    const fields = new Set<string>(EARNINGS_DEFAULT_FIELD_LIST);
+    for (const y of years) {
+      fields.add(`${y}.earnings.6_yrs_after_entry.median`);
+      fields.add(`${y}.earnings.10_yrs_after_entry.median`);
+    }
 
     const params: Record<string, string | number | undefined> = {
       id: String(id),
-      fields: yearFields ? `${EARNINGS_DEFAULT_FIELDS},${yearFields}` : EARNINGS_DEFAULT_FIELDS,
+      fields: [...fields].join(','),
       per_page: 1,
     };
 
@@ -443,7 +675,7 @@ export class ScorecardService {
         'school.state',
         'school.ownership',
         'latest.cost.avg_net_price.overall',
-        'latest.programs.cip_4_digit',
+        ...PROGRAM_LEAF_FIELDS,
       ].join(','),
       per_page: options.perPage ?? 20,
       page: options.page ?? 0,
@@ -571,6 +803,8 @@ export class ScorecardService {
         'ope6_id',
         'school.name',
         'latest.completion.rate_suppressed.overall',
+        'latest.completion.rate_suppressed.four_year',
+        'latest.completion.rate_suppressed.lt_four_year_150percent',
         'latest.earnings.6_yrs_after_entry.median',
         'latest.earnings.10_yrs_after_entry.median',
         'latest.repayment.repayment_cohort.3_year_declining_balance',

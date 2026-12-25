@@ -40,7 +40,47 @@ it('renders a current-only row with independent median and count availability', 
     '- National CIP × credential 1-year benchmark: Median: Not available (unavailable) | P25: Not available (unavailable) | P75: Not available (unavailable) | Population count: Not available (unavailable)',
     '- National CIP × credential 4-year benchmark: Median: Not available (unavailable) | P25: Not available (unavailable) | P75: Not available (unavailable) | Population count: Not available (unavailable)',
     '- Legacy highest-credential 1-year earnings: Not available (unavailable) | Population count: Not available (unavailable) | Suppressed: false',
+    '- Median cumulative Stafford/Grad PLUS debt: Not available (unavailable) | Borrower count: Not available (unavailable)',
   ]);
+});
+
+it('renders debt availability, borrower counts, and graduate at-institution debt lines', () => {
+  const undergrad = programOutcomes({
+    credential: { level: 1 },
+    debt: { staff_grad_plus: { all: { all_inst: { median: 8510, count: 21 } } } },
+  });
+  const undergradLines = programMetricLines(undergrad);
+  expect(undergradLines).toContain(
+    '- Median cumulative Stafford/Grad PLUS debt: $8,510 (available) | Borrower count: 21 (available)',
+  );
+  expect(undergradLines.join('\n')).not.toContain('disbursed at this institution');
+
+  const countWithoutMedian = programOutcomes({
+    credential: { level: 1 },
+    debt: { staff_grad_plus: { all: { all_inst: { median: null, count: 15 } } } },
+  });
+  expect(programMetricLines(countWithoutMedian)).toContain(
+    '- Median cumulative Stafford/Grad PLUS debt: Not available (unavailable) | Borrower count: 15 (available)',
+  );
+
+  const grad = programOutcomes({
+    credential: { level: 5 },
+    debt: {
+      staff_grad_plus: {
+        all: {
+          all_inst: { median: 'PS', count: null },
+          eval_inst: { median: null, count: 11 },
+        },
+      },
+    },
+  });
+  const gradLines = programMetricLines(grad);
+  expect(gradLines).toContain(
+    '- Median cumulative Stafford/Grad PLUS debt: Not available (privacy_suppressed) | Borrower count: Not available (unavailable)',
+  );
+  expect(gradLines).toContain(
+    '- Median cumulative Stafford/Grad PLUS debt disbursed at this institution: Not available (unavailable) | Borrower count: 11 (available)',
+  );
 });
 
 it('renders dictionary populations, map cells, variables, dollar basis and aggregation scope', () => {

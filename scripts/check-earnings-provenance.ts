@@ -13,7 +13,7 @@ import {
 } from '../src/data/earnings-context.js';
 
 const source = 'https://collegescorecard.ed.gov/files/CollegeScorecardDataDictionary.xlsx';
-const variables = {
+const treasuryVariables = {
   earnings_6yr_median: 'MD_EARN_WNE_P6',
   earnings_6yr_p25: 'PCT25_EARN_WNE_P6',
   earnings_6yr_p75: 'PCT75_EARN_WNE_P6',
@@ -23,6 +23,31 @@ const variables = {
   earnings_10yr_p75: 'PCT75_EARN_WNE_P10',
   earnings_6yr_non_male_median: 'MD_EARN_WNE_MALE0_P6',
   earnings_6yr_male_median: 'MD_EARN_WNE_MALE1_P6',
+  earnings_6yr_gt_hs_threshold: 'GT_THRESHOLD_P6',
+  earnings_8yr_gt_hs_threshold: 'GT_THRESHOLD_P8',
+  earnings_10yr_gt_hs_threshold: 'GT_THRESHOLD_P10',
+  graduates_1yr_median: 'MD_EARN_WNE_1YR',
+  graduates_4yr_median: 'MD_EARN_WNE_4YR',
+  graduates_5yr_median: 'MD_EARN_WNE_5YR',
+  graduates_7yr_median: 'MD_EARN_WNE_7YR',
+} as const;
+
+/**
+ * In the October 15, 2026 official XLSX, Institution_Cohort_Map (Merged2022_23) was updated to
+ * 2024 ACS while Most_Recent_Inst_Cohort_Map still lists 2023 ACS. Both tabs are checked
+ * independently so any future change on either tab surfaces immediately.
+ */
+const acsVariables = {
+  hs_graduate_state_median: {
+    variable: 'EARN_THR_STATE',
+    latestAcsYear: 2023,
+    historical2022AcsYear: 2024,
+  },
+  hs_graduate_national_median: {
+    variable: 'EARN_THR_NAT',
+    latestAcsYear: 2023,
+    historical2022AcsYear: 2024,
+  },
 } as const;
 
 const dictionarySchema = z.object({
@@ -33,15 +58,16 @@ const dictionarySchema = z.object({
 /** Throws when any supported latest cell or historical 2022 cell differs or is missing. */
 export function checkEarningsProvenance(input: unknown): void {
   const dictionary = dictionarySchema.parse(input);
-  for (const [metric, variable] of Object.entries(variables)) {
-    const context = LATEST_EARNINGS_CONTEXT[metric as keyof typeof variables];
-    const expected = `Treasury AY${context.entry_cohorts?.join(', AY')} pooled cohort measured in CY${context.measurement_years?.join(', CY')}, inflation adjusted to ${context.dollar_year} dollars`;
+  for (const [metric, variable] of Object.entries(treasuryVariables)) {
+    const context = LATEST_EARNINGS_CONTEXT[metric as keyof typeof treasuryVariables];
+    const cohorts = context.entry_cohorts ?? context.completion_cohorts;
+    if (!cohorts || cohorts.length === 0) {
+      throw new Error(`Embedded context for ${metric} is missing cohorts.`);
+    }
+    const expected = `Treasury AY${cohorts.join(', AY')} pooled cohort measured in CY${context.measurement_years?.join(', CY')}, inflation adjusted to ${context.dollar_year} dollars`;
+    const expectedFile = `${context.data_file_year}_${String(context.data_file_year + 1).slice(2)}`;
     const cell = dictionary.latest[variable];
-    if (
-      !cell ||
-      cell.file !== `${context.data_file_year}_${String(context.data_file_year + 1).slice(2)}` ||
-      cell.measure !== expected
-    )
+    if (!cell || cell.file !== expectedFile || cell.measure !== expected)
       throw new Error(
         `Most_Recent_Inst_Cohort_Map: ${variable} differs from embedded provenance; review the official dictionary and refresh verified metadata.`,
       );
@@ -53,6 +79,31 @@ export function checkEarningsProvenance(input: unknown): void {
       if (JSON.stringify(historicalEarningsContext(2022)[metric]) !== JSON.stringify(context))
         throw new Error(`Historical 2022 ${metric} differs from its verified latest context.`);
     }
+  }
+  for (const [metric, spec] of Object.entries(acsVariables)) {
+    const context = LATEST_EARNINGS_CONTEXT[metric as keyof typeof acsVariables];
+    if (
+      context.entry_cohorts != null ||
+      context.completion_cohorts != null ||
+      context.measurement_years != null ||
+      !context.source
+    ) {
+      throw new Error(
+        `Embedded context for ${metric} must describe non-cohort ACS source metadata without cohorts or measurement years.`,
+      );
+    }
+    const expectedFile = `${context.data_file_year}_${String(context.data_file_year + 1).slice(2)}`;
+    const expectedLatest = `${spec.latestAcsYear} ACS 5-year pooled, adjusted to ${context.dollar_year} dollars`;
+    const expectedHistorical = `${spec.historical2022AcsYear} ACS 5-year pooled, adjusted to ${context.dollar_year} dollars`;
+    const cell = dictionary.latest[spec.variable];
+    if (!cell || cell.file !== expectedFile || cell.measure !== expectedLatest)
+      throw new Error(
+        `Most_Recent_Inst_Cohort_Map: ${spec.variable} differs from embedded ACS provenance; review the official dictionary and refresh verified metadata.`,
+      );
+    if (dictionary.historical2022[spec.variable] !== expectedHistorical)
+      throw new Error(
+        `Institution_Cohort_Map: ${spec.variable} in Merged2022_23 differs from verified ACS provenance.`,
+      );
   }
 }
 
@@ -103,6 +154,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   checkEarningsProvenance(readEarningsDictionary(workbook));
   console.log(
-    'Verified all nine latest earnings metrics and their historical 2022 dictionary cells.',
+    'Verified all 18 latest earnings metrics and their historical 2022 dictionary cells.',
   );
 }

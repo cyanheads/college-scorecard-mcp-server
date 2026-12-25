@@ -340,6 +340,8 @@ describe('getProgramsTool', () => {
         },
       ],
       total: 2,
+      completion_1yr_reported_count: 0,
+      completion_4yr_reported_count: 0,
       suppressed_count: 1,
       unavailable_count: 0,
     };
@@ -351,6 +353,97 @@ describe('getProgramsTool', () => {
     expect(text).toContain('18,000');
     expect(text).toContain('Suppression note');
     expect(text).toContain('privacy_suppressed');
+  });
+
+  it('reports current completion earnings counts before paging and leads summary and notice ahead of legacy counts', async () => {
+    serve([
+      {
+        code: '1107',
+        title: 'Computer Science.',
+        credential: { level: 3, title: "Bachelor's Degree" },
+        earnings: {
+          '1_yr': { overall_median_earnings: 0 },
+          '4_yr': { overall_median_earnings: 95000 },
+          highest: { '1_yr': { overall_median_earnings: null } },
+        },
+        debt: { staff_grad_plus: { all: { all_inst: { median: 8510, count: 21 } } } },
+      },
+      {
+        code: '5202',
+        title: 'Business.',
+        credential: { level: 5, title: "Master's Degree" },
+        earnings: {
+          '1_yr': { overall_median_earnings: null },
+          '4_yr': { overall_median_earnings: 88000 },
+          highest: { '1_yr': { overall_median_earnings: 'PS' } },
+        },
+        debt: {
+          staff_grad_plus: {
+            all: {
+              all_inst: { median: null, count: null },
+              eval_inst: { median: null, count: 11 },
+            },
+          },
+        },
+      },
+      {
+        code: '5138',
+        title: 'Nursing.',
+        credential: { level: 1, title: 'Undergraduate Certificate' },
+        earnings: {
+          '1_yr': { overall_median_earnings: null },
+          '4_yr': { overall_median_earnings: null },
+          highest: { '1_yr': { overall_median_earnings: null } },
+        },
+        debt: { staff_grad_plus: { all: { all_inst: { median: null, count: 15 } } } },
+      },
+    ]);
+
+    const result = await runToolContract(getProgramsTool, { id: SCHOOL_ID, limit: 1 });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      total: 3,
+      shown: 1,
+      completion_1yr_reported_count: 1,
+      completion_4yr_reported_count: 2,
+      suppressed_count: 1,
+      unavailable_count: 2,
+      programs: [
+        {
+          code: '1107',
+          median_debt: 8510,
+          median_debt_availability: 'available',
+          median_debt_count: 21,
+          median_debt_count_availability: 'available',
+        },
+      ],
+    });
+    const text = result.content.map((b) => (b as { text?: string }).text ?? '').join('\n');
+    expect(text).toContain(
+      '**Total:** 3 | **Completion 1-yr reported:** 1 | **Completion 4-yr reported:** 2 | **Legacy earnings suppressed:** 1 | **Legacy earnings unavailable:** 2',
+    );
+    const notice = (result.structuredContent as { notice: string }).notice;
+    expect(notice.indexOf('1 of 3')).toBeGreaterThan(-1);
+    expect(notice.indexOf('2 of 3')).toBeGreaterThan(notice.indexOf('1 of 3'));
+    expect(notice.indexOf('Legacy highest-credential')).toBeGreaterThan(notice.indexOf('2 of 3'));
+    expect(text).toContain('Borrower count: 21 (available)');
+
+    // Second row (graduate) exposes at-institution debt availability and borrower count
+    const gradPage = await runToolContract(getProgramsTool, { id: SCHOOL_ID, offset: 1, limit: 1 });
+    expect(gradPage.structuredContent).toMatchObject({
+      programs: [
+        {
+          code: '5202',
+          median_debt_at_institution_availability: 'unavailable',
+          median_debt_at_institution_count: 11,
+          median_debt_at_institution_count_availability: 'available',
+        },
+      ],
+    });
+    const gradText = gradPage.content.map((b) => (b as { text?: string }).text ?? '').join('\n');
+    expect(gradText).toContain(
+      'Median cumulative Stafford/Grad PLUS debt disbursed at this institution: Not available (unavailable) | Borrower count: 11 (available)',
+    );
   });
 
   describe('credential levels', () => {

@@ -68,12 +68,36 @@ export const ProgramDebtMetricsSchema = z.object({
     .describe(
       'Median cumulative Stafford/Grad PLUS borrowing among completers across attended institutions at the same academic level.',
     ),
+  median_debt_availability: MetricAvailabilitySchema.describe(
+    'Availability of all-institutions median Stafford/Grad PLUS debt.',
+  ),
+  median_debt_count: z
+    .number()
+    .optional()
+    .describe(
+      'Completers with Stafford/Grad PLUS borrowing across attended institutions at the same academic level.',
+    ),
+  median_debt_count_availability: MetricAvailabilitySchema.describe(
+    'Availability of the all-institutions debt borrower count.',
+  ),
   median_debt_at_institution: z
     .number()
     .optional()
     .describe(
       'Median cumulative Stafford/Grad PLUS borrowing disbursed at this institution among graduate-credential completers.',
     ),
+  median_debt_at_institution_availability: MetricAvailabilitySchema.optional().describe(
+    'Availability of graduate at-institution median Stafford/Grad PLUS debt (credentials 5–8 only).',
+  ),
+  median_debt_at_institution_count: z
+    .number()
+    .optional()
+    .describe(
+      'Graduate-credential completers with Stafford/Grad PLUS borrowing disbursed at this institution.',
+    ),
+  median_debt_at_institution_count_availability: MetricAvailabilitySchema.optional().describe(
+    'Availability of the graduate at-institution debt borrower count (credentials 5–8 only).',
+  ),
 });
 
 /** Select the debt series used for the inclusive max_debt threshold. */
@@ -106,7 +130,7 @@ function nationalBenchmark(series: NonNullable<RawProgram['earnings']>['1_yr']) 
 }
 
 /** Map each published population independently, retaining explicit suppression and zero. */
-function sharedProgramOutcomes(program: RawProgram) {
+export function programOutcomes(program: RawProgram) {
   const legacySeries = program.earnings?.highest?.['1_yr'];
   const oneYearSeries = program.earnings?.['1_yr'];
   const fourYearSeries = program.earnings?.['4_yr'];
@@ -117,10 +141,11 @@ function sharedProgramOutcomes(program: RawProgram) {
   const four = readMetric(fourYearSeries?.overall_median_earnings);
   const fourCount = readMetric(fourYearSeries?.working_not_enrolled?.overall_count);
   const debt = program.debt?.staff_grad_plus?.all;
-  const graduateDebt =
-    programDebtSeries(program.credential?.level) === 'eval_inst'
-      ? readMetric(debt?.eval_inst?.median).value
-      : undefined;
+  const allDebt = readMetric(debt?.all_inst?.median);
+  const allDebtCount = readMetric(debt?.all_inst?.count);
+  const isGraduate = programDebtSeries(program.credential?.level) === 'eval_inst';
+  const graduateDebt = isGraduate ? readMetric(debt?.eval_inst?.median) : undefined;
+  const graduateDebtCount = isGraduate ? readMetric(debt?.eval_inst?.count) : undefined;
   return {
     ...(legacy.value != null && { earnings_1yr_median: legacy.value }),
     ...(legacyCount.value != null && { earnings_count: legacyCount.value }),
@@ -137,16 +162,20 @@ function sharedProgramOutcomes(program: RawProgram) {
     completion_4yr_count_availability: fourCount.availability,
     completion_1yr_national: nationalBenchmark(oneYearSeries),
     completion_4yr_national: nationalBenchmark(fourYearSeries),
-    ...(graduateDebt != null && { median_debt_at_institution: graduateDebt }),
-  };
-}
-
-/** Tools expose numeric all-institutions debt. Program resources preserve the provider's legacy scalar. */
-export function programOutcomes(program: RawProgram) {
-  const medianDebt = readMetric(program.debt?.staff_grad_plus?.all?.all_inst?.median).value;
-  return {
-    ...sharedProgramOutcomes(program),
-    ...(medianDebt != null && { median_debt: medianDebt }),
+    ...(allDebt.value != null && { median_debt: allDebt.value }),
+    median_debt_availability: allDebt.availability,
+    ...(allDebtCount.value != null && { median_debt_count: allDebtCount.value }),
+    median_debt_count_availability: allDebtCount.availability,
+    ...(graduateDebt && {
+      ...(graduateDebt.value != null && { median_debt_at_institution: graduateDebt.value }),
+      median_debt_at_institution_availability: graduateDebt.availability,
+    }),
+    ...(graduateDebtCount && {
+      ...(graduateDebtCount.value != null && {
+        median_debt_at_institution_count: graduateDebtCount.value,
+      }),
+      median_debt_at_institution_count_availability: graduateDebtCount.availability,
+    }),
   };
 }
 
@@ -179,7 +208,7 @@ export function programPage<T>(rows: T[], offset: number, limit: number) {
 /** Resource rows preserve legacy nullable scalars while adding normalized current series. */
 export function programResourcePage(record: RawSchoolRecord, offset: number, limit: number) {
   const rows = (record['latest.programs.cip_4_digit'] ?? []).map((p) => {
-    const outcomes = sharedProgramOutcomes(p);
+    const outcomes = programOutcomes(p);
     return {
       ...outcomes,
       code: p.code,

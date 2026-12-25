@@ -110,9 +110,57 @@ export function normalizeSearchGeography(
   return { zip, distance };
 }
 
+/** Default upstream sort applied when a school name query omits sort for stable paging. */
+export const DEFAULT_NAME_SEARCH_SORT = 'latest.student.size:desc';
+
+/**
+ * Normalize school-name queries before forwarding to the provider:
+ * 1. Strip commas, quotes, and asterisks; fail as api_validation when a nonblank query becomes empty
+ *    and contains an upstream-500 character (`,`, `*`, or ASCII `"`), while leaving curly-quotes-only
+ *    queries intact so the provider returns an empty HTTP 200 result.
+ * 2. Remove Hawaiian okina (`\u02BB`), straighten curly/modifier apostrophes to `'`, and space ASCII
+ *    apostrophes between ASCII vowels.
+ * 3. Space joined ampersands while keeping punctuation-only `&` filters intact.
+ */
+export function normalizeSchoolName(value: string | undefined): string | undefined {
+  const raw = meaningfulText(value);
+  if (!raw) return undefined;
+  const stripped = raw.replace(/[,*"\u201C\u201D]/g, ' ').trim();
+  if (!stripped) {
+    if (/[,*"]/.test(raw)) {
+      throw validationError(
+        'School name query must include characters other than commas, quotes, or asterisks.',
+        { reason: 'api_validation' },
+      );
+    }
+    return raw;
+  }
+  const normalized = stripped
+    .replace(/\u02BB/g, '')
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/(?<=[AEIOUaeiou])'(?=[AEIOUaeiou])/g, ' ')
+    .replace(/(?<=[\p{L}\p{M}\p{N}])&(?=[\p{L}\p{N}])/gu, ' & ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return normalized || stripped;
+}
+
+/**
+ * Remove standalone case-insensitive `the` and `and` tokens for a single zero-match retry.
+ * Returns undefined when unchanged or when no letter or digit remains.
+ */
+export function stripNameStopWords(name: string): string | undefined {
+  const tokens = name.trim().split(/\s+/).filter(Boolean);
+  const remaining = tokens.filter((token) => !/^(?:the|and)$/i.test(token));
+  if (remaining.length === tokens.length) return undefined;
+  const candidate = remaining.join(' ');
+  return /[\p{L}\p{N}]/u.test(candidate) ? candidate : undefined;
+}
+
 /** Normalize school-side selectors before forwarding or echoing them. */
 export function normalizeSearchOptions(options: ScorecardSearchOptions): ScorecardSearchOptions {
   const geography = normalizeSearchGeography(options);
+  const name = normalizeSchoolName(options.name);
   let sort = meaningfulText(options.sort);
   if (sort) {
     const match = /^([\w.-]+)(?::(asc|desc))?$/i.exec(sort);
@@ -122,13 +170,14 @@ export function normalizeSearchOptions(options: ScorecardSearchOptions): Scoreca
         { reason: 'api_validation' },
       );
     sort = `${match[1]}${match[2] ? `:${match[2].toLowerCase()}` : ''}`;
+  } else if (name) {
+    sort = DEFAULT_NAME_SEARCH_SORT;
   }
   const range = (value: [number, number] | undefined): [number, number] | undefined =>
     value && [Math.min(...value), Math.max(...value)];
   return {
     ...options,
-    // The provider misses joined ampersands. Keep punctuation-only filters intact.
-    name: meaningfulText(options.name)?.replace(/(?<=[\p{L}\p{M}\p{N}])&(?=[\p{L}\p{N}])/gu, ' & '),
+    name,
     state: normalizeState(options.state),
     cipCode: normalizeCip(options.cipCode),
     ...geography,

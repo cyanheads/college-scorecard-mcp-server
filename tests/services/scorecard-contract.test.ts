@@ -185,10 +185,31 @@ describe('Scorecard caller contracts', () => {
           earnings_10yr_p75: '10-Year P75',
           earnings_6yr_non_male_median: '6-Year Non-Male Median',
           earnings_6yr_male_median: '6-Year Male Median',
+          earnings_6yr_gt_hs_threshold: '6-Year Share Above National HS Benchmark',
+          earnings_8yr_gt_hs_threshold: '8-Year Share Above National HS Benchmark',
+          earnings_10yr_gt_hs_threshold: '10-Year Share Above National HS Benchmark',
+          graduates_1yr_median: '1-Year After Completion Median',
+          graduates_4yr_median: '4-Year After Completion Median',
+          graduates_5yr_median: '5-Year After Completion Median',
+          graduates_7yr_median: '7-Year After Completion Median',
+          hs_graduate_state_median: 'State High-School Graduate Median',
+          hs_graduate_national_median: 'National High-School Graduate Median',
         }[key as keyof typeof earningsReference.current_context];
-        expect(text.split('\n')).toContain(
-          `${label}: available | Data-file year: ${context.data_file_year} | Entry cohorts: ${context.entry_cohorts.join(', ')} | Measurement years: ${context.measurement_years.join(', ')} | Dollar year: ${context.dollar_year}`,
-        );
+        const parts = [`${label}: available`, `Data-file year: ${context.data_file_year}`];
+        if ('source' in context && context.source != null) {
+          parts.push(`Source: ${context.source}`);
+        }
+        if ('entry_cohorts' in context && context.entry_cohorts != null) {
+          parts.push(`Entry cohorts: ${context.entry_cohorts.join(', ')}`);
+        }
+        if ('completion_cohorts' in context && context.completion_cohorts != null) {
+          parts.push(`Completion cohorts: ${context.completion_cohorts.join(', ')}`);
+        }
+        if ('measurement_years' in context && context.measurement_years != null) {
+          parts.push(`Measurement years: ${context.measurement_years.join(', ')}`);
+        }
+        parts.push(`Dollar year: ${context.dollar_year}`);
+        expect(text.split('\n')).toContain(parts.join(' | '));
       }
     });
     it.each(['PS', 'PrivacySuppressed'] as const)(
@@ -1068,7 +1089,9 @@ describe('Scorecard caller contracts', () => {
         },
       });
       expect(textOf(result)).toContain('Check ZIP and distance filters');
-      expect(textOf(result)).not.toContain('Invalid ZIP');
+      expect(textOf(result)).toContain('Invalid ZIP');
+      expect(result.structuredContent).not.toHaveProperty('error.data.body');
+      expect(result.structuredContent).not.toHaveProperty('error.data.responseBody');
       expect(textOf(result)).not.toContain('SCORECARD_API_KEY');
       expect(calls).toBe(1);
     });
@@ -2090,6 +2113,421 @@ describe('Scorecard caller contracts', () => {
       });
       expect(textOf(result)).toContain('Invalid arguments');
       expect(requests).toHaveLength(0);
+    });
+
+    describe('Wave 1 & Wave 2 contracts (#68, #70, #71, #72, #73, #77, #79)', () => {
+      it('emits name-only miss guidance ignoring default/explicit sort and blank filters, while keeping filter-removal notice (#68)', async () => {
+        serve([], { total: 0, page: 0, per_page: 20 });
+        const nameOnly = await runToolContract(searchSchoolsTool, {
+          query: 'Univeristy of Michigan Ann Arbor',
+          state: '  ',
+        });
+        expect(nameOnly.structuredContent).toMatchObject({
+          notice: expect.stringMatching(/No school name matched.*spelling/i),
+        });
+        expect(textOf(nameOnly)).toContain('No school name matched');
+
+        const withExplicitSort = await runToolContract(searchSchoolsTool, {
+          query: 'Univeristy of Michigan',
+          sort: 'latest.student.size:desc',
+        });
+        expect(withExplicitSort.structuredContent).toMatchObject({
+          notice: expect.stringMatching(/No school name matched.*spelling/i),
+        });
+
+        const withActiveFilter = await runToolContract(searchSchoolsTool, {
+          query: 'Michigan',
+          state: 'WA',
+        });
+        expect(withActiveFilter.structuredContent).toMatchObject({
+          notice: expect.stringContaining('No schools matched the applied filters'),
+        });
+      });
+
+      it('keeps exhausted-page notice for name-only query when total > 0 (#68)', async () => {
+        serve([], { total: 5, page: 2, per_page: 2 });
+        const exhausted = await runToolContract(searchSchoolsTool, {
+          query: 'Michigan',
+          page: 2,
+          per_page: 2,
+        });
+        expect(exhausted.structuredContent).toMatchObject({
+          notice: expect.stringContaining('This school page is exhausted'),
+        });
+      });
+
+      it('defaults sort to latest.student.size:desc on query searches without firing group-ordering notice, and fires it on explicit sort (#70, #71)', async () => {
+        serve([school()]);
+        const defaultSort = await runToolContract(searchSchoolsTool, { query: 'Texas A&M' });
+        expect(requests[0]!.searchParams.get('sort')).toBe('latest.student.size:desc');
+        expect(defaultSort.structuredContent).toMatchObject({
+          query: { query: 'Texas A & M', sort: 'latest.student.size:desc' },
+        });
+        expect((defaultSort.structuredContent as { notice?: string }).notice ?? '').not.toContain(
+          'name-match groups',
+        );
+
+        const explicitSort = await runToolContract(searchSchoolsTool, {
+          query: 'Texas A&M',
+          sort: 'latest.student.size:desc',
+        });
+        expect(explicitSort.structuredContent).toMatchObject({
+          notice: expect.stringContaining('name-match groups'),
+        });
+        expect(textOf(explicitSort)).toContain('name-match groups');
+
+        const noQuerySort = await runToolContract(searchSchoolsTool, {
+          state: 'WA',
+          sort: 'latest.student.size:desc',
+        });
+        expect((noQuerySort.structuredContent as { notice?: string }).notice ?? '').not.toContain(
+          'name-match groups',
+        );
+      });
+
+      it('normalizes punctuation/apostrophes and rejects punctuation-only queries before fetching (#72)', async () => {
+        serve([school()]);
+        const punct = await runToolContract(searchSchoolsTool, {
+          query: 'University of Minnesota, "Twin Cities"*',
+        });
+        expect(requests[0]!.searchParams.get('school.name')).toBe(
+          'University of Minnesota Twin Cities',
+        );
+        expect(punct.structuredContent).toMatchObject({
+          query: { query: 'University of Minnesota Twin Cities' },
+        });
+
+        const hawaii = await runToolContract(searchSchoolsTool, {
+          query: 'University of Hawai\u02BBi',
+        });
+        expect(requests[1]!.searchParams.get('school.name')).toBe('University of Hawaii');
+        expect(hawaii.structuredContent).toMatchObject({
+          query: { query: 'University of Hawaii' },
+        });
+
+        const kapiolani = await runToolContract(searchSchoolsTool, {
+          query: 'Kapi\u02BBolani',
+        });
+        expect(requests[2]!.searchParams.get('school.name')).toBe('Kapiolani');
+        expect(kapiolani.structuredContent).toMatchObject({
+          query: { query: 'Kapiolani' },
+        });
+
+        const dyouville = await runToolContract(searchSchoolsTool, {
+          query: 'D\u2019Youville',
+        });
+        expect(requests[3]!.searchParams.get('school.name')).toBe("D'Youville");
+        expect(dyouville.isError).toBeFalsy();
+
+        const curlyOnly = await runToolContract(searchSchoolsTool, {
+          query: '\u201C\u201D',
+        });
+        expect(curlyOnly.isError).toBeFalsy();
+        expect(requests[4]!.searchParams.get('school.name')).toBe('\u201C\u201D');
+
+        const beforeInvalid = requests.length;
+        for (const bad of [',"***"', '\u201C\u201D*']) {
+          const invalid = await runToolContract(searchSchoolsTool, { query: bad });
+          expect(invalid.isError).toBe(true);
+          expect(invalid.structuredContent).toMatchObject({
+            error: { code: JsonRpcErrorCode.ValidationError, data: { reason: 'api_validation' } },
+          });
+        }
+        expect(requests.length).toBe(beforeInvalid);
+      });
+
+      it('retries standalone stop-words once on zero matches and echoes retried query (#72)', async () => {
+        api.route({
+          match: endpoint,
+          respond: (request) => {
+            const url = new URL(request.url);
+            requests.push(url);
+            const name = url.searchParams.get('school.name');
+            const matched = name === 'Ohio State University';
+            return Response.json({
+              metadata: { total: matched ? 1 : 0, page: 0, per_page: 20 },
+              results: matched ? [{ ...school(), 'school.name': 'Ohio State University' }] : [],
+            });
+          },
+        });
+        const retried = await runToolContract(searchSchoolsTool, {
+          query: 'The Ohio State University',
+        });
+        expect(requests.map((u) => u.searchParams.get('school.name'))).toEqual([
+          'The Ohio State University',
+          'Ohio State University',
+        ]);
+        expect(retried.structuredContent).toMatchObject({
+          total: 1,
+          query: { query: 'Ohio State University' },
+        });
+        expect(textOf(retried)).toContain('"query":"Ohio State University"');
+      });
+
+      it('surfaces Scorecard 400 zip_not_found across search_schools and search_programs without leaking body (#79)', async () => {
+        let calls = 0;
+        api.route({
+          match: endpoint,
+          respond: () => {
+            calls++;
+            return Response.json(
+              {
+                errors: {
+                  error: 'zip_not_found',
+                  input: 'zip_code',
+                  message: 'The ZIP code supplied is not included in our dataset.',
+                },
+              },
+              { status: 400 },
+            );
+          },
+        });
+        for (const toolDef of [searchSchoolsTool, searchProgramsTool]) {
+          calls = 0;
+          const res = await runToolContract(toolDef, { zip: '99164' });
+          expect(calls).toBe(1);
+          expect(res.structuredContent).toMatchObject({
+            error: {
+              code: JsonRpcErrorCode.InvalidParams,
+              message: expect.stringContaining('99164'),
+              data: {
+                reason: 'api_invalid_params',
+                status: 400,
+                retryable: false,
+                recovery: { hint: expect.stringMatching(/nearby ZIP|state/i) },
+              },
+            },
+          });
+          expect(res.structuredContent).not.toHaveProperty('error.data.body');
+          expect(res.structuredContent).not.toHaveProperty('error.data.responseBody');
+        }
+      });
+
+      it('surfaces Scorecard 400 improper_parameter_format sort rejection naming caller sort (#79)', async () => {
+        let calls = 0;
+        api.route({
+          match: endpoint,
+          respond: () => {
+            calls++;
+            return Response.json(
+              {
+                errors: {
+                  error: 'improper_parameter_format',
+                  input: 'earnings_6_yrs_after_entry_median',
+                  message:
+                    "The input parameter 'earnings_6_yrs_after_entry_median' is not formatted correctly.",
+                },
+              },
+              { status: 400 },
+            );
+          },
+        });
+        const badSort1 = await runToolContract(searchSchoolsTool, {
+          state: 'WA',
+          sort: 'latest.earnings.6_yrs_after_entry.median:desc',
+        });
+        expect(calls).toBe(1);
+        expect(textOf(badSort1)).toContain('latest.earnings.6_yrs_after_entry.median:desc');
+        expect(textOf(badSort1)).not.toContain('earnings_6_yrs_after_entry_median');
+        expect(textOf(badSort1)).toContain('scorecard_list_fields');
+        expect(badSort1.structuredContent).not.toHaveProperty('error.data.body');
+      });
+
+      it('surfaces Scorecard 400 unknown_column order-clause sort rejection naming caller sort (#79)', async () => {
+        let calls = 0;
+        api.route({
+          match: endpoint,
+          respond: () => {
+            calls++;
+            return Response.json(
+              {
+                error: {
+                  error: 'unknown_column',
+                  message: 'Only select columns are available for filtering.',
+                  input: "Unknown column 'programs_cip_4_digit_code' in 'order clause'",
+                },
+              },
+              { status: 400 },
+            );
+          },
+        });
+        const badSort2 = await runToolContract(searchSchoolsTool, {
+          state: 'WA',
+          sort: 'latest.programs.cip_4_digit.code',
+        });
+        expect(calls).toBe(1);
+        expect(textOf(badSort2)).toContain('latest.programs.cip_4_digit.code');
+        expect(textOf(badSort2)).not.toContain('programs_cip_4_digit_code');
+        expect(textOf(badSort2)).toContain('scorecard_list_fields');
+        expect(badSort2.structuredContent).not.toHaveProperty('error.data.body');
+      });
+
+      it('does not blame default query sort on unrelated improper_parameter_format 400 and redacts message (#79)', async () => {
+        let calls = 0;
+        api.route({
+          match: endpoint,
+          respond: () => {
+            calls++;
+            return Response.json(
+              {
+                errors: {
+                  error: 'improper_parameter_format',
+                  input: 'distance',
+                  message:
+                    "The input parameter 'distance' is not formatted correctly (https://api.data.gov?api_key=test-key).",
+                },
+              },
+              { status: 400 },
+            );
+          },
+        });
+        const nonSort = await runToolContract(searchSchoolsTool, {
+          query: 'Washington',
+          zip: '98105',
+          distance: '25mi',
+        });
+        expect(calls).toBe(1);
+        expect(textOf(nonSort)).toContain(
+          "The input parameter 'distance' is not formatted correctly",
+        );
+        expect(textOf(nonSort)).not.toContain('latest.student.size');
+        expect(textOf(nonSort)).not.toContain('test-key');
+        expect(nonSort.structuredContent).not.toHaveProperty('error.data.body');
+      });
+
+      it('splits 50-ID HTTP 500 batch in getSchoolTool without retrying the 50-ID failure and preserves order and missing_ids (#77)', async () => {
+        const ids = Array.from({ length: 50 }, (_, i) => 200050 - i);
+        const missingId = 200025;
+        api.route({
+          match: endpoint,
+          respond: (request) => {
+            const url = new URL(request.url);
+            requests.push(url);
+            const batch = url.searchParams.get('id')!.split(',').map(Number);
+            if (batch.length > 25) {
+              return new Response('<html><title>Internal Server Error</title></html>', {
+                status: 500,
+              });
+            }
+            const results = [...batch]
+              .reverse()
+              .filter((id) => id !== missingId)
+              .map((id) => ({
+                id,
+                'school.name': `School ${id}`,
+                '2020.earnings.6_yrs_after_entry.median': id,
+              }));
+            return Response.json({
+              metadata: { total: results.length, page: 0, per_page: batch.length },
+              results,
+            });
+          },
+        });
+        const result = await runToolContract(getSchoolTool, {
+          id: ids,
+          fields: '2020.earnings.6_yrs_after_entry.median',
+        });
+        expect(result.isError).toBeFalsy();
+        expect(requests.map((u) => u.searchParams.get('id')!.split(',').length)).toEqual([
+          50, 25, 25,
+        ]);
+        const data = result.structuredContent as {
+          schools: { id: number }[];
+          missing_ids: number[];
+          total_found: number;
+          total_requested: number;
+        };
+        expect(data.total_requested).toBe(50);
+        expect(data.total_found).toBe(49);
+        expect(data.missing_ids).toEqual([missingId]);
+        expect(data.schools.map((s) => s.id)).toEqual(ids.filter((id) => id !== missingId));
+        expect(textOf(result)).toContain(`**Missing IDs:** ${missingId}`);
+      });
+
+      it('exposes completion_window, leaves single-reporter and mixed-window rows unranked, and groups full summary in compareSchoolsTool (#73)', async () => {
+        const threeSchools = [
+          {
+            id: 236212,
+            'school.name': 'Perry Technical Institute',
+            ope6_id: '009387',
+            'latest.completion.rate_suppressed.overall': 0.8158,
+            'latest.completion.rate_suppressed.four_year': null,
+            'latest.completion.rate_suppressed.lt_four_year_150percent': 0.8158,
+            'latest.cost.tuition.program_year': 53635,
+            'latest.cost.attendance.program_year': 30780,
+            'latest.cost.avg_net_price.overall': 21006,
+            'latest.earnings.6_yrs_after_entry.median': 58000,
+            'latest.earnings.10_yrs_after_entry.median': 62000,
+            'latest.aid.median_debt.completers.overall': 12000,
+          },
+          {
+            id: 236939,
+            'school.name': 'Washington State University',
+            ope6_id: '003800',
+            'latest.completion.rate_suppressed.overall': 0.6163,
+            'latest.completion.rate_suppressed.four_year': 0.6163,
+            'latest.completion.rate_suppressed.lt_four_year_150percent': null,
+            'latest.cost.tuition.in_state': 13888,
+            'latest.cost.tuition.out_of_state': 30994,
+            'latest.cost.attendance.academic_year': 27914,
+            'latest.cost.avg_net_price.overall': 13462,
+            'latest.earnings.6_yrs_after_entry.median': 52000,
+            'latest.earnings.10_yrs_after_entry.median': 68000,
+            'latest.aid.median_debt.completers.overall': 19000,
+          },
+          {
+            id: 235422,
+            'school.name': 'Heritage University',
+            ope6_id: '003777',
+            'latest.completion.rate_suppressed.overall': 0.5513,
+            'latest.completion.rate_suppressed.four_year': 0.5513,
+            'latest.completion.rate_suppressed.lt_four_year_150percent': null,
+            'latest.cost.tuition.in_state': 21556,
+            'latest.cost.tuition.out_of_state': 21556,
+            'latest.cost.attendance.academic_year': 30168,
+            'latest.cost.avg_net_price.overall': 10747,
+            'latest.earnings.6_yrs_after_entry.median': 44000,
+            'latest.earnings.10_yrs_after_entry.median': 54000,
+            'latest.aid.median_debt.completers.overall': 21000,
+          },
+        ];
+        serve(threeSchools);
+        const costs = await runToolContract(compareSchoolsTool, {
+          ids: [236212, 236939, 235422],
+          topic: 'costs',
+        });
+        const costsData = compareSchoolsTool.output.parse(costs.structuredContent);
+        expect(
+          costsData.rows
+            .find((r) => r.metric === 'Program-Year Tuition')!
+            .values.every((v) => v.rank === undefined),
+        ).toBe(true);
+        expect(costsData.summary).toBe(
+          'Washington State University leads on In-State Tuition; Heritage University leads on Out-of-State Tuition, Avg Net Price (overall); Perry Technical Institute leads on Median Debt at Graduation; Mixed academic-year and program-year price rows are unranked.',
+        );
+
+        const outcomes = await runToolContract(compareSchoolsTool, {
+          ids: [236212, 236939, 235422],
+          topic: 'outcomes',
+        });
+        const outcomeFields = requests[1]!.searchParams.get('fields')!.split(',');
+        expect(outcomeFields).toContain('latest.completion.rate_suppressed.four_year');
+        expect(outcomeFields).toContain(
+          'latest.completion.rate_suppressed.lt_four_year_150percent',
+        );
+        const outcomesData = compareSchoolsTool.output.parse(outcomes.structuredContent);
+        const completionRow = outcomesData.rows.find((r) => r.metric === 'Completion Rate')!;
+        expect(completionRow.values.every((v) => v.rank === undefined)).toBe(true);
+        expect(completionRow.values.map((v) => v.completion_window)).toEqual([
+          'lt_four_year_150percent',
+          'four_year',
+          'four_year',
+        ]);
+        expect(outcomesData.summary).toContain('four_year');
+        expect(outcomesData.summary).toContain('lt_four_year_150percent');
+        expect(textOf(outcomes)).toContain('| Completion window: lt_four_year_150percent');
+        expect(textOf(outcomes)).toContain('| Completion window: four_year');
+      });
     });
   });
 });

@@ -310,9 +310,15 @@ it.each(['0', '000', '-1', '1.5', '1e2', ' 2'])(
     expect(fetchPrograms).not.toHaveBeenCalled();
   },
 );
-it.each(['PrivacySuppressed', '41000'])(
-  'retains the legacy resource debt value %j',
-  async (median) => {
+it.each([
+  ['PrivacySuppressed', 'privacy_suppressed'],
+  ['PS', 'privacy_suppressed'],
+  [null, 'unavailable'],
+  [0, 'available'],
+  [41000, 'available'],
+] as const)(
+  'retains the legacy resource debt value %j alongside availability %s',
+  async (median, availability) => {
     fetchPrograms.mockResolvedValue({
       results: [
         {
@@ -330,9 +336,32 @@ it.each(['PrivacySuppressed', '41000'])(
       { id: '236948', offset: '0', limit: '1' },
       createMockContext({ errors: programsPageResource.errors }),
     );
-    expect(page).toMatchObject({ programs: [{ median_debt: median }] });
+    expect(page).toMatchObject({
+      programs: [{ median_debt: median, median_debt_availability: availability }],
+    });
   },
 );
+it('rejects unexpected resource debt shapes via readMetric', async () => {
+  fetchPrograms.mockResolvedValue({
+    results: [
+      {
+        ...record,
+        'latest.programs.cip_4_digit': [
+          {
+            code: '1107',
+            debt: { staff_grad_plus: { all: { all_inst: { median: '41000' } } } },
+          },
+        ],
+      },
+    ],
+  });
+  await expect(
+    programsPageResource.handler(
+      { id: '236948', offset: '0', limit: '1' },
+      createMockContext({ errors: programsPageResource.errors }),
+    ),
+  ).rejects.toMatchObject({ data: { reason: 'api_error' } });
+});
 it('returns the declared not-found reason and usable recovery on both tool surfaces', async () => {
   fetchPrograms.mockResolvedValue({ metadata: { total: 0, page: 0, per_page: 1 }, results: [] });
   const result = await runToolContract(getProgramsTool, { id: 999999 });

@@ -7,7 +7,11 @@
 import { tool, z } from '@cyanheads/mcp-ts-core';
 import { JsonRpcErrorCode } from '@cyanheads/mcp-ts-core/errors';
 import { escapeMarkdownInline, markdown } from '@cyanheads/mcp-ts-core/utils';
-import { degreeLevelLabel, ownershipLabel } from '@/mcp-server/format-helpers.js';
+import {
+  degreeLevelLabel,
+  formatReportedRate,
+  ownershipLabel,
+} from '@/mcp-server/format-helpers.js';
 import {
   formatOperatingCertification,
   InstitutionContextSchema,
@@ -19,8 +23,10 @@ import {
   operatingCertificationNotice,
 } from '@/mcp-server/institution-context.js';
 import {
+  meaningfulText,
   normalizeSearchOptions,
   searchGeographyInput,
+  stripNameStopWords,
 } from '@/services/scorecard/input-normalization.js';
 import { getScorecardService } from '@/services/scorecard/scorecard-service.js';
 import { SCHOOL_LOCALE_RANGES } from '@/services/scorecard/types.js';
@@ -35,7 +41,9 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
     query: z
       .string()
       .optional()
-      .describe('School name search — partial or full name; all words must appear.'),
+      .describe(
+        'School name search — partial or full name. Commas, quotes, asterisks, Hawaiian okina, curly apostrophes, and joined ampersands are normalized, and a zero-match query retries once without standalone "the" or "and".',
+      ),
     state: z
       .string()
       .optional()
@@ -91,7 +99,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       .string()
       .optional()
       .describe(
-        'Upstream sort expression such as "latest.cost.avg_net_price.overall:asc" or "latest.cost.avg_net_price.overall:desc". Use scorecard_list_fields to find fields with API sort support. Omission keeps provider ordering.',
+        'Upstream sort expression such as "latest.cost.avg_net_price.overall:asc" or "latest.cost.avg_net_price.overall:desc". Use scorecard_list_fields to find fields with API sort support. When query is set, omitted or blank sort defaults to latest.student.size:desc for stable paging, and any sort with query orders rows only within provider name-match groups rather than globally; without query, omitting sort keeps provider ordering.',
       ),
     men_only: z
       .boolean()
@@ -120,7 +128,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       .max(1)
       .optional()
       .describe(
-        'Inclusive floor on reported overall completion rate as a decimal (0–1). Excludes schools with unreported rates.',
+        'Inclusive floor on reported overall completion rate as a decimal (0–1). The underlying window depends on institution level (four-year vs. less-than-four-year 150% completion). Excludes schools with unreported rates.',
       ),
     hbcu: z
       .boolean()
@@ -191,7 +199,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       .string()
       .optional()
       .describe(
-        'Filter normalization, operating certification, pagination, or empty-result guidance.',
+        'Filter normalization, sort-scope, operating certification, pagination, or empty-result guidance.',
       ),
   },
   enrichmentTrailer: {
@@ -211,7 +219,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       code: JsonRpcErrorCode.InvalidParams,
       when: 'Provider rejected a query parameter.',
       recovery:
-        'Check ZIP and distance filters, field names with scorecard_list_fields, or program codes with scorecard_lookup_cip before retrying.',
+        'Check ZIP and distance filters, sort fields with scorecard_list_fields, or program codes with scorecard_lookup_cip before retrying.',
       thrownBy: 'service',
     },
     {
@@ -293,6 +301,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
         ? ([input.acceptance_rate_range.min, input.acceptance_rate_range.max] as [number, number])
         : undefined;
 
+    const callerSort = meaningfulText(input.sort);
     const options = normalizeSearchOptions({
       ...(input.query && { name: input.query }),
       ...(input.state && { state: input.state }),
@@ -314,35 +323,46 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       perPage: input.per_page,
       page: input.page,
     });
+    let effectiveOptions = options;
+    let response = await service.searchSchools(effectiveOptions, ctx);
+    if (response.metadata.total === 0 && effectiveOptions.name) {
+      const retryName = stripNameStopWords(effectiveOptions.name);
+      if (retryName) {
+        effectiveOptions = { ...effectiveOptions, name: retryName };
+        response = await service.searchSchools(effectiveOptions, ctx);
+      }
+    }
     ctx.enrich({
       query: Object.fromEntries(
         Object.entries({
-          query: options.name,
-          state: options.state,
-          ownership: options.ownership,
-          degree_level: options.degreeLevel,
-          size_range: options.sizeRange && { min: options.sizeRange[0], max: options.sizeRange[1] },
-          acceptance_rate_range: options.acceptanceRateRange && {
-            min: options.acceptanceRateRange[0],
-            max: options.acceptanceRateRange[1],
+          query: effectiveOptions.name,
+          state: effectiveOptions.state,
+          ownership: effectiveOptions.ownership,
+          degree_level: effectiveOptions.degreeLevel,
+          size_range: effectiveOptions.sizeRange && {
+            min: effectiveOptions.sizeRange[0],
+            max: effectiveOptions.sizeRange[1],
           },
-          zip: options.zip,
-          distance: options.distance,
-          cip_code: options.cipCode,
-          sort: options.sort,
-          men_only: options.menOnly,
-          women_only: options.womenOnly,
-          operating: options.operating,
-          hbcu: options.hbcu,
-          locale: options.locale,
-          max_net_price: options.maxNetPrice,
-          min_completion_rate: options.minCompletionRate,
-          page: options.page,
-          per_page: options.perPage,
+          acceptance_rate_range: effectiveOptions.acceptanceRateRange && {
+            min: effectiveOptions.acceptanceRateRange[0],
+            max: effectiveOptions.acceptanceRateRange[1],
+          },
+          zip: effectiveOptions.zip,
+          distance: effectiveOptions.distance,
+          cip_code: effectiveOptions.cipCode,
+          sort: effectiveOptions.sort,
+          men_only: effectiveOptions.menOnly,
+          women_only: effectiveOptions.womenOnly,
+          operating: effectiveOptions.operating,
+          hbcu: effectiveOptions.hbcu,
+          locale: effectiveOptions.locale,
+          max_net_price: effectiveOptions.maxNetPrice,
+          min_completion_rate: effectiveOptions.minCompletionRate,
+          page: effectiveOptions.page,
+          per_page: effectiveOptions.perPage,
         }).filter(([, value]) => value !== undefined),
       ),
     });
-    const response = await service.searchSchools(options, ctx);
 
     const schools = response.results.map((r) => ({
       ...institutionContext(r),
@@ -382,13 +402,38 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
     const notices: string[] = [];
     if (input.max_net_price != null && input.max_net_price < 0)
       notices.push('max_net_price was negative and was normalized to 0.');
+    if (effectiveOptions.name != null && callerSort != null) {
+      notices.push(
+        'With query and sort together, the provider orders rows only within name-match groups rather than globally. For a true ranking, drop query and combine sort with degree_level, ownership, or state, or read every page and order the rows locally.',
+      );
+    }
     const certificationNotice = operatingCertificationNotice(schools);
     if (certificationNotice) notices.push(certificationNotice);
+    const hasNonNameFilter = [
+      effectiveOptions.state,
+      effectiveOptions.ownership,
+      effectiveOptions.degreeLevel,
+      effectiveOptions.sizeRange,
+      effectiveOptions.acceptanceRateRange,
+      effectiveOptions.zip,
+      effectiveOptions.distance,
+      effectiveOptions.cipCode,
+      effectiveOptions.menOnly,
+      effectiveOptions.womenOnly,
+      effectiveOptions.operating,
+      effectiveOptions.hbcu,
+      effectiveOptions.locale,
+      effectiveOptions.maxNetPrice,
+      effectiveOptions.minCompletionRate,
+    ].some((value) => value !== undefined);
+    const isNameOnlySearch = effectiveOptions.name != null && !hasNonNameFilter;
     if (schools.length === 0) {
       notices.push(
         total > 0
           ? `This school page is exhausted. Valid page range: 0–${Math.ceil(total / per_page) - 1}.`
-          : 'No schools matched the applied filters. Try removing a selector or widening a range.',
+          : isNameOnlySearch
+            ? 'No school name matched the query. Check the spelling or try a shorter distinctive fragment (for example, "Michigan Ann Arbor").'
+            : 'No schools matched the applied filters. Try removing a selector or widening a range.',
       );
     } else if (truncated) {
       notices.push(
@@ -437,7 +482,7 @@ export const searchSchoolsTool = tool('scorecard_search_schools', {
       lines.push(`**Type:** ${s.ownership} | **Degree:** ${s.degree_level}`);
       if (s.enrollment != null) lines.push(`**Enrollment:** ${s.enrollment.toLocaleString()}`);
       if (s.admission_rate != null)
-        lines.push(`**Acceptance Rate:** ${(s.admission_rate * 100).toFixed(1)}%`);
+        lines.push(`**Acceptance Rate:** ${formatReportedRate(s.admission_rate)}`);
       if (s.tuition_in_state != null)
         lines.push(`**In-State Tuition:** $${s.tuition_in_state.toLocaleString()}`);
       if (s.tuition_out_of_state != null)

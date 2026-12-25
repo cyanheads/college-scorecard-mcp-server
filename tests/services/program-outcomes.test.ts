@@ -122,7 +122,9 @@ describe('program populations', () => {
       debt: { staff_grad_plus: { all: { all_inst: { median: 'PS' }, eval_inst: { median: 0 } } } },
     });
     expect(result).not.toHaveProperty('median_debt');
+    expect(result.median_debt_availability).toBe('privacy_suppressed');
     expect(result.median_debt_at_institution).toBe(0);
+    expect(result.median_debt_at_institution_availability).toBe('available');
     expect(
       programOutcomes({
         credential: { level: 7 },
@@ -132,12 +134,163 @@ describe('program populations', () => {
           },
         },
       }),
-    ).toMatchObject({ median_debt: 100 });
+    ).toMatchObject({
+      median_debt: 100,
+      median_debt_availability: 'available',
+      median_debt_at_institution_availability: 'privacy_suppressed',
+    });
     expect(
       programOutcomes({
         credential: { level: 7 },
         debt: { staff_grad_plus: { all: { eval_inst: { median: 'PrivacySuppressed' } } } },
       }),
     ).not.toHaveProperty('median_debt_at_institution');
+  });
+
+  it.each([
+    [0, 'available', 0],
+    [21, 'available', 21],
+    [null, 'unavailable', undefined],
+    [undefined, 'unavailable', undefined],
+    ['PS', 'privacy_suppressed', undefined],
+    ['PrivacySuppressed', 'privacy_suppressed', undefined],
+  ] as const)(
+    'classifies debt medians and borrower counts independently: %s',
+    (raw, availability, value) => {
+      const metric = raw === undefined ? {} : { median: raw, count: raw };
+      const grad = programOutcomes({
+        credential: { level: 5 },
+        debt: { staff_grad_plus: { all: { all_inst: metric, eval_inst: metric } } },
+      });
+      expect(grad).toMatchObject({
+        median_debt_availability: availability,
+        median_debt_count_availability: availability,
+        median_debt_at_institution_availability: availability,
+        median_debt_at_institution_count_availability: availability,
+      });
+      expect(grad.median_debt).toBe(value);
+      expect(grad.median_debt_count).toBe(value);
+      expect(grad.median_debt_at_institution).toBe(value);
+      expect(grad.median_debt_at_institution_count).toBe(value);
+    },
+  );
+
+  it('tracks bidirectional independence between debt medians and borrower counts', () => {
+    // Live shape: count reported without median (undergrad cert)
+    const countOnly = programOutcomes({
+      credential: { level: 1 },
+      debt: {
+        staff_grad_plus: {
+          all: { all_inst: { count: 15, median: null }, eval_inst: { count: 10, median: 5000 } },
+        },
+      },
+    });
+    expect(countOnly).toMatchObject({
+      median_debt_availability: 'unavailable',
+      median_debt_count: 15,
+      median_debt_count_availability: 'available',
+    });
+    expect(countOnly).not.toHaveProperty('median_debt');
+    for (const key of [
+      'median_debt_at_institution',
+      'median_debt_at_institution_availability',
+      'median_debt_at_institution_count',
+      'median_debt_at_institution_count_availability',
+    ])
+      expect(countOnly).not.toHaveProperty(key);
+
+    // Live shape: grad count reported without median (UW CS master's)
+    const gradCountOnly = programOutcomes({
+      credential: { level: 5 },
+      debt: {
+        staff_grad_plus: {
+          all: { all_inst: { count: null, median: null }, eval_inst: { count: 11, median: null } },
+        },
+      },
+    });
+    expect(gradCountOnly).toMatchObject({
+      median_debt_availability: 'unavailable',
+      median_debt_count_availability: 'unavailable',
+      median_debt_at_institution_availability: 'unavailable',
+      median_debt_at_institution_count: 11,
+      median_debt_at_institution_count_availability: 'available',
+    });
+    expect(gradCountOnly).not.toHaveProperty('median_debt_at_institution');
+
+    // Live shape: grad median reported without count (Chapman MBA)
+    const gradMedianOnly = programOutcomes({
+      credential: { level: 5 },
+      debt: {
+        staff_grad_plus: {
+          all: {
+            all_inst: { count: null, median: null },
+            eval_inst: { count: null, median: 96504 },
+          },
+        },
+      },
+    });
+    expect(gradMedianOnly).toMatchObject({
+      median_debt_at_institution: 96504,
+      median_debt_at_institution_availability: 'available',
+      median_debt_at_institution_count_availability: 'unavailable',
+    });
+    expect(gradMedianOnly).not.toHaveProperty('median_debt_at_institution_count');
+  });
+
+  it.each([1, 2, 3, 4, 99, null, undefined])(
+    'omits all graduate at-institution debt fields for non-graduate credential %s',
+    (level) => {
+      const row = programOutcomes({
+        ...(level !== undefined && { credential: { level } }),
+        debt: {
+          staff_grad_plus: {
+            all: { all_inst: { median: 8510, count: 21 }, eval_inst: { median: 8000, count: 14 } },
+          },
+        },
+      });
+      expect(row).toMatchObject({
+        median_debt: 8510,
+        median_debt_availability: 'available',
+        median_debt_count: 21,
+        median_debt_count_availability: 'available',
+      });
+      for (const key of [
+        'median_debt_at_institution',
+        'median_debt_at_institution_availability',
+        'median_debt_at_institution_count',
+        'median_debt_at_institution_count_availability',
+      ])
+        expect(row).not.toHaveProperty(key);
+    },
+  );
+
+  it.each([5, 6, 7, 8])(
+    'includes graduate at-institution availability fields even when debt is omitted (credential %i)',
+    (level) => {
+      const row = programOutcomes({ credential: { level } });
+      expect(row).toMatchObject({
+        median_debt_availability: 'unavailable',
+        median_debt_count_availability: 'unavailable',
+        median_debt_at_institution_availability: 'unavailable',
+        median_debt_at_institution_count_availability: 'unavailable',
+      });
+      expect(row).not.toHaveProperty('median_debt_at_institution');
+      expect(row).not.toHaveProperty('median_debt_at_institution_count');
+    },
+  );
+
+  it('rejects unexpected debt count shapes via readMetric', () => {
+    expect(() =>
+      programOutcomes({
+        credential: { level: 3 },
+        debt: { staff_grad_plus: { all: { all_inst: { count: '15' as never } } } },
+      }),
+    ).toThrow('Unexpected provider metric');
+    expect(() =>
+      programOutcomes({
+        credential: { level: 5 },
+        debt: { staff_grad_plus: { all: { eval_inst: { count: Number.NaN } } } },
+      }),
+    ).toThrow('Unexpected provider metric');
   });
 });

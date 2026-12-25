@@ -204,6 +204,16 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
     total_programs: z
       .number()
       .describe('Matching program rows on the fetched school page before row pagination.'),
+    completion_1yr_reported_count: z
+      .number()
+      .describe(
+        'Matching programs on the fetched school page with available completion-based one-year median earnings, before row paging.',
+      ),
+    completion_4yr_reported_count: z
+      .number()
+      .describe(
+        'Matching programs on the fetched school page with available completion-based four-year median earnings, before row paging.',
+      ),
     suppressed_count: z
       .number()
       .describe(
@@ -250,7 +260,7 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
       code: JsonRpcErrorCode.InvalidParams,
       when: 'Provider rejected a query parameter.',
       recovery:
-        'Check field names with scorecard_list_fields or program codes with scorecard_lookup_cip before retrying.',
+        'Check ZIP and distance filters or program codes with scorecard_lookup_cip before retrying.',
       thrownBy: 'service',
     },
     {
@@ -425,6 +435,12 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
     allPrograms.sort(compareProgramEarnings);
     const rows = programPage(allPrograms, input.offset, input.limit);
 
+    const completion_1yr_reported_count = allPrograms.filter(
+      (p) => p.completion_1yr_availability === 'available',
+    ).length;
+    const completion_4yr_reported_count = allPrograms.filter(
+      (p) => p.completion_4yr_availability === 'available',
+    ).length;
     const suppressed_count = allPrograms.filter((p) => p.suppressed).length;
     const unavailable_count = allPrograms.filter(
       (p) => p.earnings_availability === 'unavailable',
@@ -449,9 +465,14 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
             : 'No schools matched the upstream filters. No programs matched; broaden state, CIP, or cost filters.'
           : 'No programs matched the local filters on this populated school page. Try removing min_earnings, max_debt, or program_name, or use scorecard_lookup_cip to find the correct CIP code.',
       );
-    } else if (suppressed_count + unavailable_count === allPrograms.length) {
+    } else if (
+      completion_1yr_reported_count < allPrograms.length ||
+      completion_4yr_reported_count < allPrograms.length ||
+      suppressed_count > 0 ||
+      unavailable_count > 0
+    ) {
       notices.push(
-        `All ${allPrograms.length} programs lack available legacy highest-credential earnings: ${suppressed_count} confirmed privacy-suppressed, ${unavailable_count} unavailable with unknown cause. Current completion-based earnings are reported separately.`,
+        `Current completion-based earnings reported for ${completion_1yr_reported_count} of ${allPrograms.length} programs on this school page (1-year) and ${completion_4yr_reported_count} of ${allPrograms.length} (4-year). Legacy highest-credential earnings: ${suppressed_count} confirmed privacy-suppressed, ${unavailable_count} unavailable with unknown cause.`,
       );
     }
     if (next) {
@@ -476,6 +497,8 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
       per_page: response.metadata.per_page,
       programs: rows.programs,
       total_programs: allPrograms.length,
+      completion_1yr_reported_count,
+      completion_4yr_reported_count,
       suppressed_count,
       unavailable_count,
     };
@@ -484,7 +507,7 @@ export const searchProgramsTool = tool('scorecard_search_programs', {
   format: (result) => {
     const lines = [
       `## Program Search Results`,
-      `**Schools Matched:** ${result.total} | **Programs:** ${result.total_programs} | **Legacy earnings suppressed:** ${result.suppressed_count} | **Legacy earnings unavailable:** ${result.unavailable_count}`,
+      `**Schools Matched:** ${result.total} | **Programs:** ${result.total_programs} | **Completion 1-yr reported:** ${result.completion_1yr_reported_count} | **Completion 4-yr reported:** ${result.completion_4yr_reported_count} | **Legacy earnings suppressed:** ${result.suppressed_count} | **Legacy earnings unavailable:** ${result.unavailable_count}`,
       `**Page:** ${result.page} | **Per Page:** ${result.per_page}`,
     ];
     for (const p of result.programs) {

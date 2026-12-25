@@ -16,7 +16,18 @@ const eight =
   'Treasury AY2013-14, AY2014-15 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
 const ten =
   'Treasury AY2011-12, AY2012-13 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
-const measures = {
+const grad1 =
+  'Treasury AY2020-21, AY2021-22 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
+const grad4 =
+  'Treasury AY2017-18, AY2018-19 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
+const grad5 =
+  'Treasury AY2016-17, AY2017-18 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
+const grad7 =
+  'Treasury AY2014-15, AY2015-16 pooled cohort measured in CY2022, CY2023, inflation adjusted to 2024 dollars';
+const acsMostRecent = '2023 ACS 5-year pooled, adjusted to 2024 dollars';
+const acsMerged2022 = '2024 ACS 5-year pooled, adjusted to 2024 dollars';
+
+const treasuryMeasures = {
   MD_EARN_WNE_P6: six,
   PCT25_EARN_WNE_P6: six,
   PCT75_EARN_WNE_P6: six,
@@ -26,37 +37,90 @@ const measures = {
   MD_EARN_WNE_P10: ten,
   PCT25_EARN_WNE_P10: ten,
   PCT75_EARN_WNE_P10: ten,
+  GT_THRESHOLD_P6: six,
+  GT_THRESHOLD_P8: eight,
+  GT_THRESHOLD_P10: ten,
+  MD_EARN_WNE_1YR: grad1,
+  MD_EARN_WNE_4YR: grad4,
+  MD_EARN_WNE_5YR: grad5,
+  MD_EARN_WNE_7YR: grad7,
 };
+const acsVariables = ['EARN_THR_STATE', 'EARN_THR_NAT'] as const;
+
 const dictionary = () => ({
-  latest: Object.fromEntries(
-    Object.entries(measures).map(([name, measure]) => [name, { measure, file: '2022_23' }]),
-  ),
-  historical2022: { ...measures },
+  latest: {
+    ...Object.fromEntries(
+      Object.entries(treasuryMeasures).map(([name, measure]) => [
+        name,
+        { measure, file: '2022_23' },
+      ]),
+    ),
+    ...Object.fromEntries(
+      acsVariables.map((name) => [name, { measure: acsMostRecent, file: '2022_23' }]),
+    ),
+  },
+  historical2022: {
+    ...treasuryMeasures,
+    ...Object.fromEntries(acsVariables.map((name) => [name, acsMerged2022])),
+  } as Record<string, string>,
 });
 
 describe('earnings dictionary check', () => {
-  it('accepts all independently transcribed official cells', () => {
+  it('accepts all 18 independently transcribed official cells', () => {
     expect(() => checkEarningsProvenance(dictionary())).not.toThrow();
   });
-  it.each(Object.keys(measures))('detects drift for %s independently', (variable) => {
-    for (const [from, to] of [
-      ['2015-16', '2014-15'],
-      ['2013-14', '2012-13'],
-      ['2011-12', '2010-11'],
-      ['CY2023', 'CY2024'],
-      ['2024 dollars', '2025 dollars'],
+  it.each(Object.keys(treasuryMeasures))(
+    'detects Treasury drift for %s independently',
+    (variable) => {
+      for (const [from, to] of [
+        ['2015-16', '2014-15'],
+        ['2013-14', '2012-13'],
+        ['2011-12', '2010-11'],
+        ['2020-21', '2019-20'],
+        ['2017-18', '2016-17'],
+        ['2016-17', '2015-16'],
+        ['2014-15', '2013-14'],
+        ['CY2023', 'CY2024'],
+        ['2024 dollars', '2025 dollars'],
+      ] as const) {
+        const data = dictionary();
+        const cell = data.latest[variable]!;
+        if (!cell.measure.includes(from)) continue;
+        cell.measure = cell.measure.replaceAll(from, to);
+        expect(() => checkEarningsProvenance(data)).toThrow(variable);
+      }
+      const data = dictionary();
+      data.latest[variable]!.file = '2023_24';
+      expect(() => checkEarningsProvenance(data)).toThrow(variable);
+      delete data.latest[variable];
+      expect(() => checkEarningsProvenance(data)).toThrow(variable);
+    },
+  );
+  it.each(acsVariables)('detects ACS drift across both tabs for %s independently', (variable) => {
+    for (const mutated of [
+      '2024 ACS 5-year pooled, adjusted to 2024 dollars',
+      '2023 ACS 5-year pooled, adjusted to 2025 dollars',
     ]) {
       const data = dictionary();
-      const cell = data.latest[variable]!;
-      if (!cell.measure.includes(from!)) continue;
-      cell.measure = cell.measure.replace(from!, to!);
+      data.latest[variable]!.measure = mutated;
       expect(() => checkEarningsProvenance(data)).toThrow(variable);
     }
-    const data = dictionary();
-    data.latest[variable]!.file = '2023_24';
-    expect(() => checkEarningsProvenance(data)).toThrow(variable);
-    delete data.latest[variable];
-    expect(() => checkEarningsProvenance(data)).toThrow(variable);
+    const wrongFile = dictionary();
+    wrongFile.latest[variable]!.file = '2023_24';
+    expect(() => checkEarningsProvenance(wrongFile)).toThrow(variable);
+
+    const missingLatest = dictionary();
+    delete missingLatest.latest[variable];
+    expect(() => checkEarningsProvenance(missingLatest)).toThrow(variable);
+
+    for (const mutated of [
+      '2023 ACS 5-year pooled, adjusted to 2024 dollars',
+      '2024 ACS 5-year pooled, adjusted to 2025 dollars',
+    ]) {
+      const data = dictionary();
+      data.historical2022[variable] = mutated;
+      expect(() => checkEarningsProvenance(data)).toThrow(variable);
+    }
   });
   it('rejects historical cell drift and malformed input', () => {
     const data = dictionary();

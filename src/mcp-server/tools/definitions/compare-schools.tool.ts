@@ -47,7 +47,7 @@ const ComparisonRowSchema = z.object({
             .number()
             .optional()
             .describe(
-              'Competition rank for eligible outcome or price rows with at least two distinct found schools (1=best).',
+              'Competition rank for eligible outcome or price rows with at least two available values (1=best).',
             ),
           suppressed: z.boolean().describe('True only for explicit provider privacy markers.'),
           availability: MetricAvailabilitySchema.describe(
@@ -57,6 +57,12 @@ const ComparisonRowSchema = z.object({
             .enum(['academic_year', 'program_year'])
             .optional()
             .describe('Period of an effective price.'),
+          completion_window: z
+            .enum(['four_year', 'lt_four_year_150percent'])
+            .optional()
+            .describe(
+              'Completion-rate cohort window when exactly one underlying component field is reported.',
+            ),
         })
         .describe('Per-school data point for this metric.'),
     )
@@ -68,7 +74,7 @@ const ComparisonRowSchema = z.object({
 export const compareSchoolsTool = tool('scorecard_compare_schools', {
   title: 'Compare Schools',
   description:
-    'Side-by-side comparison of the first five distinct normalized school IDs, accepting up to 1,000 raw IDs. Remaining IDs are unprocessed; request them separately. Prices, debt, completion, earnings, and repayment use competition ranks with shared ties when at least two distinct schools are found. Admissions and aid participation, shared OPEID6 outcomes, and mixed-period price rows are unranked. Topics: costs, admissions, outcomes, aid. Use scorecard_get_school for full profiles.',
+    'Side-by-side comparison of the first five distinct normalized school IDs, accepting up to 1,000 raw IDs. Remaining IDs are unprocessed; request them separately. Prices, debt, completion, earnings, and repayment use competition ranks with shared ties when at least two schools report a value. Admissions and aid participation, single-reporter rows, shared OPEID6 outcomes, mixed-period price rows, and mixed-window completion rows are unranked. Topics: costs, admissions, outcomes, aid. Use scorecard_get_school for full profiles.',
   annotations: { readOnlyHint: true, openWorldHint: true },
 
   input: z.object({
@@ -107,7 +113,9 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
     summary: z
       .string()
       .optional()
-      .describe('Brief interpretive summary highlighting the most notable relative differences.'),
+      .describe(
+        'Leader summary across all ranked rows, grouped by leader, followed by unranked-row notices.',
+      ),
   }),
 
   enrichment: {
@@ -278,6 +286,7 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
       higherIsBetter: boolean | null;
       note?: string;
       price?: 'tuition' | 'attendance';
+      completion?: boolean;
     };
     const metricsByTopic: Record<typeof input.topic, MetricDef[]> = {
       costs: [
@@ -428,6 +437,7 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
           key: 'latest.completion.rate_suppressed.overall',
           unit: '%',
           higherIsBetter: true,
+          completion: true,
         },
         {
           metric: 'Median Earnings (6yr)',
@@ -494,6 +504,7 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
     const metrics = metricsByTopic[input.topic];
     let hasUnrankedPooledRow = false;
     let hasMixedPriceRow = false;
+    let hasMixedCompletionRow = false;
     const rows: z.infer<typeof ComparisonRowSchema>[] = metrics.map((m) => {
       const lookupKeys = m.keys ?? [m.key];
       const rawValues = found.map((s) => {
@@ -507,6 +518,26 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
               m.price === 'tuition' ? costs.effective_tuition : costs.cost_of_attendance,
             ),
             basis: m.price === 'tuition' ? costs.tuition_basis : costs.attendance_basis,
+          };
+        }
+        if (m.completion) {
+          const overall = readMetric(r['latest.completion.rate_suppressed.overall']);
+          const fourYear = readMetric(r['latest.completion.rate_suppressed.four_year']);
+          const ltFourYear = readMetric(
+            r['latest.completion.rate_suppressed.lt_four_year_150percent'],
+          );
+          const completion_window: 'four_year' | 'lt_four_year_150percent' | undefined =
+            overall.value != null
+              ? fourYear.value != null && ltFourYear.value == null
+                ? 'four_year'
+                : ltFourYear.value != null && fourYear.value == null
+                  ? 'lt_four_year_150percent'
+                  : undefined
+              : undefined;
+          return {
+            school_id: s.id,
+            ...overall,
+            ...(completion_window && { completion_window }),
           };
         }
         for (const k of lookupKeys) {
@@ -527,17 +558,36 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
             'basis' in value && value.basis != null ? [value.basis] : [],
           ),
         ).size > 1;
+      const mixedCompletionWindow =
+        m.completion === true &&
+        new Set(
+          rawValues.flatMap((value) =>
+            'completion_window' in value && value.completion_window != null
+              ? [value.completion_window]
+              : [],
+          ),
+        ).size > 1;
       const { higherIsBetter } = m;
       const descriptive = higherIsBetter === null;
+      const availableCount = rawValues.filter((metric) => metric.value != null).length;
+      const tooFewValues = !descriptive && !singleton && availableCount < 2;
       hasUnrankedPooledRow ||= pooled && sharedOpeid;
       hasMixedPriceRow ||= mixedBasis;
+      hasMixedCompletionRow ||= mixedCompletionWindow;
       const contextNote = pooled
         ? `OPEID6-pooled outcome.${sharedOpeid ? ' Shared OPEID6 identifiers make this entire row unranked.' : ''}`
         : mixedBasis
           ? 'Academic-year and program-year prices use different periods; this entire row is unranked.'
-          : undefined;
+          : mixedCompletionWindow
+            ? 'Completion rates mix four_year and lt_four_year_150percent cohort windows; this entire row is unranked.'
+            : undefined;
       const ranks =
-        descriptive || singleton || (pooled && sharedOpeid) || mixedBasis
+        descriptive ||
+        singleton ||
+        tooFewValues ||
+        (pooled && sharedOpeid) ||
+        mixedBasis ||
+        mixedCompletionWindow
           ? undefined
           : computeRanks(
               rawValues.map((metric) => metric.value),
@@ -552,6 +602,7 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
         singleton
           ? 'Only one distinct school was found; comparison ranks require at least two.'
           : undefined,
+        tooFewValues ? 'At least two schools must report a value to rank this metric.' : undefined,
       ]
         .filter(Boolean)
         .join(' ');
@@ -563,6 +614,8 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
           return {
             school_id: rv.school_id,
             ...('basis' in rv && rv.basis != null && { basis: rv.basis }),
+            ...('completion_window' in rv &&
+              rv.completion_window != null && { completion_window: rv.completion_window }),
             ...(rv.value != null ? { value: rv.value } : {}),
             ...(rk != null ? { rank: rk } : {}),
             suppressed: rv.availability === 'privacy_suppressed',
@@ -574,19 +627,29 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
       };
     });
 
-    // Build a brief summary of the most notable differences
-    const bestByMetric: string[] = [];
+    // Build leader-grouped summary across every ranked row in first-appearance order
+    const leaderGroups = new Map<string, { names: string[]; metrics: string[] }>();
     for (const row of rows) {
       const leaders = row.values.filter((value) => value.rank === 1);
       if (leaders.length === 0) continue;
-      const names = leaders.map(
-        ({ school_id }) => byId.get(String(school_id))?.['school.name'] ?? '(Not found)',
-      );
-      bestByMetric.push(
-        `${names.join(' and ')} ${leaders.length > 1 ? 'tie for best' : 'leads'} on ${row.metric}`,
-      );
-      if (bestByMetric.length === 3) break;
+      const key = leaders.map((leader) => leader.school_id).join(',');
+      const group = leaderGroups.get(key);
+      if (group) {
+        group.metrics.push(row.metric);
+      } else {
+        leaderGroups.set(key, {
+          names: leaders.map(
+            ({ school_id }) => byId.get(String(school_id))?.['school.name'] ?? '(Not found)',
+          ),
+          metrics: [row.metric],
+        });
+      }
     }
+    const bestByLeader = [...leaderGroups.values()].map(({ names, metrics: ledMetrics }) =>
+      names.length > 1
+        ? `${names.join(' and ')} tie for best on ${ledMetrics.join(', ')}`
+        : `${names[0]} leads on ${ledMetrics.join(', ')}`,
+    );
 
     const rankingNotes: string[] = [];
     if (singleton)
@@ -599,9 +662,14 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
       rankingNotes.push('Shared OPEID6 outcomes are unranked for the entire pooled metric row.');
     if (hasMixedPriceRow)
       rankingNotes.push('Mixed academic-year and program-year price rows are unranked.');
+    if (hasMixedCompletionRow)
+      rankingNotes.push(
+        'Completion rows mixing four_year and lt_four_year_150percent windows are unranked.',
+      );
     notices.push(...rankingNotes);
     if (notices.length) ctx.enrich.notice(notices.join(' '));
-    const summary = bestByMetric.length ? [...bestByMetric, ...rankingNotes].join('; ') : undefined;
+    const summaryParts = [...bestByLeader, ...rankingNotes];
+    const summary = summaryParts.length ? summaryParts.join('; ') : undefined;
 
     return {
       schools: found,
@@ -653,7 +721,7 @@ export const compareSchoolsTool = tool('scorecard_compare_schools', {
         }
         const rankDisplay = v.rank != null ? `#${v.rank}` : 'N/A';
         lines.push(
-          `  ${escapeMarkdownInline(schoolName)}: ${valueDisplay} (${rankDisplay})${v.value != null ? ` | Reported value: ${v.value}` : ''} | Availability: ${v.availability} | Suppressed: ${v.suppressed}${v.basis != null ? ` | Basis: ${v.basis}` : ''}`,
+          `  ${escapeMarkdownInline(schoolName)}: ${valueDisplay} (${rankDisplay})${v.value != null ? ` | Reported value: ${v.value}` : ''} | Availability: ${v.availability} | Suppressed: ${v.suppressed}${v.basis != null ? ` | Basis: ${v.basis}` : ''}${v.completion_window != null ? ` | Completion window: ${v.completion_window}` : ''}`,
         );
       }
     }

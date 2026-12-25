@@ -27,8 +27,8 @@ export interface RawProgram {
   debt?: {
     staff_grad_plus?: {
       all?: {
-        all_inst?: { median?: RawProgramMetric };
-        eval_inst?: { median?: RawProgramMetric };
+        all_inst?: { count?: RawProgramMetric; median?: RawProgramMetric };
+        eval_inst?: { count?: RawProgramMetric; median?: RawProgramMetric };
       };
     };
   };
@@ -44,6 +44,34 @@ export interface RawProgram {
   };
   title?: string;
 }
+
+/** Exact nested `latest.programs.cip_4_digit.*` leaf paths matching every property of `RawProgram`. */
+export const PROGRAM_LEAF_FIELDS = [
+  'latest.programs.cip_4_digit.code',
+  'latest.programs.cip_4_digit.title',
+  'latest.programs.cip_4_digit.credential.level',
+  'latest.programs.cip_4_digit.credential.title',
+  'latest.programs.cip_4_digit.counts.ipeds_awards1',
+  'latest.programs.cip_4_digit.counts.ipeds_awards2',
+  'latest.programs.cip_4_digit.debt.staff_grad_plus.all.all_inst.median',
+  'latest.programs.cip_4_digit.debt.staff_grad_plus.all.all_inst.count',
+  'latest.programs.cip_4_digit.debt.staff_grad_plus.all.eval_inst.median',
+  'latest.programs.cip_4_digit.debt.staff_grad_plus.all.eval_inst.count',
+  'latest.programs.cip_4_digit.earnings.1_yr.overall_median_earnings',
+  'latest.programs.cip_4_digit.earnings.1_yr.overall_median_earnings_national',
+  'latest.programs.cip_4_digit.earnings.1_yr.overall_p25_earnings_national',
+  'latest.programs.cip_4_digit.earnings.1_yr.overall_p75_earnings_national',
+  'latest.programs.cip_4_digit.earnings.1_yr.working_not_enrolled.overall_count',
+  'latest.programs.cip_4_digit.earnings.1_yr.working_not_enrolled.overall_count_national',
+  'latest.programs.cip_4_digit.earnings.4_yr.overall_median_earnings',
+  'latest.programs.cip_4_digit.earnings.4_yr.overall_median_earnings_national',
+  'latest.programs.cip_4_digit.earnings.4_yr.overall_p25_earnings_national',
+  'latest.programs.cip_4_digit.earnings.4_yr.overall_p75_earnings_national',
+  'latest.programs.cip_4_digit.earnings.4_yr.working_not_enrolled.overall_count',
+  'latest.programs.cip_4_digit.earnings.4_yr.working_not_enrolled.overall_count_national',
+  'latest.programs.cip_4_digit.earnings.highest.1_yr.overall_median_earnings',
+  'latest.programs.cip_4_digit.earnings.highest.1_yr.working_not_enrolled.overall_count',
+] as const;
 
 /** Raw school record from the Scorecard API (fields vary by query). */
 export interface RawSchoolRecord {
@@ -62,6 +90,8 @@ export interface RawSchoolRecord {
   'latest.aid.median_debt.completers.overall'?: number | null;
   'latest.aid.pell_grant_rate'?: number | null;
   // Completion
+  'latest.completion.rate_suppressed.four_year'?: number | null;
+  'latest.completion.rate_suppressed.lt_four_year_150percent'?: number | null;
   'latest.completion.rate_suppressed.overall'?: number | null;
   'latest.cost.attendance.academic_year'?: number | null;
   'latest.cost.attendance.program_year'?: number | null;
@@ -83,15 +113,24 @@ export interface RawSchoolRecord {
   'latest.cost.tuition.out_of_state'?: number | null;
   'latest.cost.tuition.program_year'?: number | null;
   // Earnings
+  'latest.earnings.1_yr_after_completion.median'?: number | null;
+  'latest.earnings.4_yrs_after_completion.median'?: number | null;
+  'latest.earnings.5_yrs_after_completion.median'?: number | null;
+  'latest.earnings.6_yrs_after_entry.gt_threshold'?: number | null;
   'latest.earnings.6_yrs_after_entry.median'?: number | null;
   'latest.earnings.6_yrs_after_entry.median_earnings_male'?: number | null;
   'latest.earnings.6_yrs_after_entry.median_earnings_non_male'?: number | null;
   'latest.earnings.6_yrs_after_entry.working_not_enrolled.earnings_percentile.25'?: number | null;
   'latest.earnings.6_yrs_after_entry.working_not_enrolled.earnings_percentile.75'?: number | null;
+  'latest.earnings.7_yrs_after_completion.median'?: number | null;
+  'latest.earnings.8_yrs_after_entry.gt_threshold'?: number | null;
   'latest.earnings.8_yrs_after_entry.median_earnings'?: number | null;
+  'latest.earnings.10_yrs_after_entry.gt_threshold'?: number | null;
   'latest.earnings.10_yrs_after_entry.median'?: number | null;
   'latest.earnings.10_yrs_after_entry.working_not_enrolled.earnings_percentile.25'?: number | null;
   'latest.earnings.10_yrs_after_entry.working_not_enrolled.earnings_percentile.75'?: number | null;
+  'latest.earnings.hsearn.threshold.national'?: number | null;
+  'latest.earnings.hsearn.threshold.state'?: number | null;
   // Programs nested array
   'latest.programs.cip_4_digit'?: RawProgram[];
   // Share of the repayment cohort whose loan balance is declining (paying down
